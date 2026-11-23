@@ -1,5 +1,9 @@
 ﻿# History
 
+## 7.0.1
+
+- 2026-11-23: updated packages (support to history in editor).
+
 ## 7.0.0
 
 - 2026-11-14: ⚠️ upgraded to .NET 11.

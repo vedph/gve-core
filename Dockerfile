@@ -1,30 +1,32 @@
-# Stage 1: base - pulled for the TARGET platform (not the build machine)
+# Stage 1: base (uses target platform architecture for ASP.NET runtime)
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 WORKDIR /app
 EXPOSE 8080
+EXPOSE 443
 
-# Stage 2: build - runs natively on the BUILD machine (ARM); $TARGETARCH
-# is passed through so dotnet can cross-compile for the target platform.
+# Stage 2: build/publish (SDK runs natively on host platform for speed)
 FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
+ARG TARGETOS
+
 WORKDIR /src
-COPY ["Directory.Packages.props", "."]
-COPY ["Gve.Demo/Gve.Demo/Gve.Demo.csproj", "Gve.Demo/Gve.Demo/"]
-COPY ["Gve.Demo/Gve.Demo.Client/Gve.Demo.Client.csproj", "Gve.Demo/Gve.Demo.Client/"]
-# restore the dependencies
-RUN dotnet restore "Gve.Demo/Gve.Demo/Gve.Demo.csproj" -s https://api.nuget.org/v3/index.json --verbosity n /p:Configuration=Release
-# copy the content of the project
+
+# Copy project files and source
 COPY . .
-# build it
-RUN dotnet build "Gve.Demo/Gve.Demo/Gve.Demo.csproj" -c Release -o /app/build
+COPY ["Directory.Packages.props", "Directory.Build.props", "./"]
+COPY ["Gve.Demo/Gve.Demo.csproj", "Gve.Demo/"]
 
-# Stage 3: publish - cross-compile output for the target architecture
-FROM build AS publish
-ARG TARGETARCH
-RUN dotnet publish "Gve.Demo/Gve.Demo/Gve.Demo.csproj" -c Release -o /app/publish -a $TARGETARCH
+# Use bash to map amd64 -> x64 and build for the target RID cleanly
+RUN /bin/bash -c '\
+    RID_ARCH="${TARGETARCH/amd64/x64}" && \
+    dotnet publish "Gve.Demo/Gve.Demo.csproj" \
+    -c Release \
+    -r "${TARGETOS:-linux}-${RID_ARCH}" \
+    --no-self-contained \
+    -o /app/publish'
 
-# Stage 4: final - copies target-arch publish output into the target-arch runtime
+# Stage 3: final image
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "Gve.Demo.dll"]

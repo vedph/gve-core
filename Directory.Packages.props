@@ -4,45 +4,45 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- solution packages -->
-    <PackageVersion Include="Cadmus.Gve.Parts" Version="7.0.0" />
-    <PackageVersion Include="Cadmus.Gve.Parts.Test" Version="7.0.0" />
-    <PackageVersion Include="Cadmus.Gve.Services" Version="7.0.0" />
-    <PackageVersion Include="Cadmus.Seed.Gve.Parts" Version="7.0.0" />
-    <PackageVersion Include="Cadmus.Seed.Gve.Parts.Test" Version="7.0.0" />
-    <PackageVersion Include="Cadmus.Gve.Api" Version="7.0.0" />
-    <PackageVersion Include="gve" Version="7.0.0" />
-    <PackageVersion Include="Gve.Api" Version="7.0.0" />
-    <PackageVersion Include="Gve.Api.Controllers" Version="7.0.0" />
-    <PackageVersion Include="Gve.Api.Models" Version="7.0.0" />
-    <PackageVersion Include="Gve.Migration" Version="7.0.0" />
-    <PackageVersion Include="Gve.Migration.Test" Version="7.0.0" />
-    <PackageVersion Include="Gve.Text" Version="7.0.0" />
-    <PackageVersion Include="Gve.Text.Test" Version="7.0.0" />
+    <PackageVersion Include="Cadmus.Gve.Parts" Version="7.0.1" />
+    <PackageVersion Include="Cadmus.Gve.Parts.Test" Version="7.0.1" />
+    <PackageVersion Include="Cadmus.Gve.Services" Version="7.0.1" />
+    <PackageVersion Include="Cadmus.Seed.Gve.Parts" Version="7.0.1" />
+    <PackageVersion Include="Cadmus.Seed.Gve.Parts.Test" Version="7.0.1" />
+    <PackageVersion Include="Cadmus.Gve.Api" Version="7.0.1" />
+    <PackageVersion Include="gve" Version="7.0.1" />
+    <PackageVersion Include="Gve.Api" Version="7.0.1" />
+    <PackageVersion Include="Gve.Api.Controllers" Version="7.0.1" />
+    <PackageVersion Include="Gve.Api.Models" Version="7.0.1" />
+    <PackageVersion Include="Gve.Migration" Version="7.0.1" />
+    <PackageVersion Include="Gve.Migration.Test" Version="7.0.1" />
+    <PackageVersion Include="Gve.Text" Version="7.0.1" />
+    <PackageVersion Include="Gve.Text.Test" Version="7.0.1" />
     <!-- external packages -->
     <PackageVersion Include="bClipboard" Version="1.0.1" />
-    <PackageVersion Include="Cadmus.Api.Config" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Api.Controllers" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Api.Controllers.Export" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Api.Controllers.Import" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Api.Models" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Api.Services" Version="18.0.0" />
+    <PackageVersion Include="Cadmus.Api.Config" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Api.Controllers" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Api.Controllers.Export" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Api.Controllers.Import" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Api.Models" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Api.Services" Version="18.1.0" />
     <PackageVersion Include="Cadmus.Codicology.Parts" Version="10.0.0" />
-    <PackageVersion Include="Cadmus.Core" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.General.Parts" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Refs.Bricks" Version="18.0.0" />
+    <PackageVersion Include="Cadmus.Core" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.General.Parts" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Refs.Bricks" Version="18.1.0" />
     <PackageVersion Include="Cadmus.Index.Sql" Version="16.0.15" />
-    <PackageVersion Include="Cadmus.Mongo" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Ndp.Parts" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Philology.Parts" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Seed" Version="18.0.0" />
+    <PackageVersion Include="Cadmus.Mongo" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Ndp.Parts" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Philology.Parts" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Seed" Version="18.1.0" />
     <PackageVersion Include="Cadmus.Seed.Codicology.Parts" Version="10.0.0" />
-    <PackageVersion Include="Cadmus.Seed.General.Parts" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Seed.Ndp.Parts" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Seed.Philology.Parts" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Graph" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Graph.Ef.PgSql" Version="18.0.0" />
-    <PackageVersion Include="Cadmus.Graph.Extras" Version="18.0.0" />
-    <PackageVersion Include="coverlet.collector" Version="10.1.0" />
+    <PackageVersion Include="Cadmus.Seed.General.Parts" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Seed.Ndp.Parts" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Seed.Philology.Parts" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Graph" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Graph.Ef.PgSql" Version="18.1.0" />
+    <PackageVersion Include="Cadmus.Graph.Extras" Version="18.1.0" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="DiffPlex" Version="1.9.0" />
     <PackageVersion Include="Fusi.Microsoft.Extensions.Configuration.InMemoryJson" Version="6.0.0" />
     <PackageVersion Include="Fusi.Tools" Version="10.0.0" />
@@ -64,26 +64,26 @@
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="8.0.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
-    <PackageVersion Include="MongoDB.Bson" Version="3.14.0" />
-    <PackageVersion Include="MongoDB.Driver" Version="3.14.0" />
+    <PackageVersion Include="MongoDB.Bson" Version="3.14.1" />
+    <PackageVersion Include="MongoDB.Driver" Version="3.14.1" />
     <PackageVersion Include="Nanoid" Version="3.1.0" />
     <PackageVersion Include="NPOI" Version="2.8.1" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Polly" Version="8.9.1" />
-    <PackageVersion Include="Proteus.Rendering" Version="18.0.0" />
-    <PackageVersion Include="Radzen.Blazor" Version="13.1.0" />
-    <PackageVersion Include="Scalar.AspNetCore" Version="2.21.0" />
+    <PackageVersion Include="Proteus.Rendering" Version="18.1.0" />
+    <PackageVersion Include="Radzen.Blazor" Version="13.2.1" />
+    <PackageVersion Include="Scalar.AspNetCore" Version="3.2.0" />
     <PackageVersion Include="Serilog" Version="4.4.0" />
-    <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageVersion Include="Serilog.AspNetCore" Version="11.0.0" />
     <PackageVersion Include="Serilog.Exceptions" Version="8.4.0" />
-    <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
-    <PackageVersion Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageVersion Include="Serilog.Extensions.Hosting" Version="11.0.0" />
+    <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageVersion Include="Serilog.Sinks.Postgresql.Alternative" Version="4.3.0" />
     <PackageVersion Include="Spectre.Console" Version="0.57.2" />
     <PackageVersion Include="Spectre.Console.Cli" Version="0.57.2" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
-    <PackageVersion Include="Z.Blazor.Diagrams" Version="3.0.4.1" />
+    <PackageVersion Include="Z.Blazor.Diagrams" Version="3.0.5" />
   </ItemGroup>
 </Project>
