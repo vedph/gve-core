@@ -35,20 +35,62 @@ public static class MermaidHelper
     {
         ArgumentNullException.ThrowIfNull(mermaidCode);
 
-        // build the JSON payload expected by mermaid.live
+        // build the JSON payload expected by mermaid.live. Note that
+        // "mermaid" must be a string containing the JSON configuration,
+        // rather than an object: the editor parses it with JSON.parse
         var payload = new
         {
             code = mermaidCode,
-            mermaid = new { theme = "default" }
+            mermaid = JsonSerializer.Serialize(new { theme = "default" })
         };
 
         string json = JsonSerializer.Serialize(payload);
 
-        // compress using DEFLATE (raw, no headers)
+        // compress with zlib and encode as URL-safe Base64 without padding,
+        // which is the encoding used by the editor itself
         byte[] raw = Encoding.UTF8.GetBytes(json);
         byte[] compressed = ZlibCompress(raw);
-        string encoded = Convert.ToBase64String(compressed);
+        string encoded = Convert.ToBase64String(compressed)
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
         return "https://mermaid.live/edit#pako:" + encoded;
+    }
+
+    /// <summary>
+    /// Escape a label so that it can be safely placed inside a double-quoted
+    /// Mermaid node text. Newlines and tabs are made visible, and characters
+    /// with a special meaning are replaced by Mermaid entity codes.
+    /// </summary>
+    /// <param name="label">The label.</param>
+    /// <returns>The escaped label.</returns>
+    private static string EscapeLabel(string label)
+    {
+        // Mermaid does not accept an empty quoted text
+        if (label.Length == 0) return " ";
+
+        StringBuilder sb = new(label.Length);
+        foreach (char c in label)
+        {
+            switch (c)
+            {
+                case '\n':
+                    sb.Append('\u240A');
+                    break;
+                case '\r':
+                    sb.Append('\u240D');
+                    break;
+                case '\t':
+                    sb.Append('\u2409');
+                    break;
+                case '"' or '#' or '&' or '<' or '>' or '`' or '\\'
+                    or '*' or '_' or '~' or '$' or ';' or '%':
+                    sb.Append('#').Append((int)c).Append(';');
+                    break;
+                default:
+                    sb.Append(c);
+                    break;
+            }
+        }
+        return sb.ToString();
     }
 
     /// <summary>
@@ -84,7 +126,8 @@ public static class MermaidHelper
             string? label = yx
                 ? $"{y}.{x} {node.Label ?? defaultLabel}"
                 : node.Label ?? defaultLabel;
-            if (label != null) sb.AppendFormat("[{0}]", label);
+            if (label != null)
+                sb.Append("[\"").Append(EscapeLabel(label)).Append("\"]");
 
             sb.AppendLine();
 

@@ -1,5 +1,10 @@
 ﻿# History
 
+## 7.0.2
+
+- 2026-12-01:
+  - updated packages.
+  - fix to Mermaid diagram rendering in demo.
 - 2026-11-24: updated packages.
 
 ## 7.0.1

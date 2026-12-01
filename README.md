@@ -36,7 +36,7 @@ docker buildx build -f Dockerfile-cadmus --platform linux/amd64,linux/arm64 -t v
 - 👉 DEMO:
 
 ```bash
-docker buildx build . --platform linux/amd64,linux/arm64 -t vedph2020/gve-demo:6.0.12 -t vedph2020/gve-demo:latest --push
+docker buildx build . --platform linux/amd64,linux/arm64 -t vedph2020/gve-demo:7.0.2 -t vedph2020/gve-demo:latest --push
 ```
 
 ## Demo
@@ -44,7 +44,7 @@ docker buildx build . --platform linux/amd64,linux/arm64 -t vedph2020/gve-demo:6
 To run the demo in Docker at <localhost:8080>, use this command:
 
 ```ps1
-docker run -it --rm -p 8080:80 --name gve-demo gve-demo
+docker run -it --rm -p 8080:8080 --name vedph2020/gve-demo gve-demo
 ```
 
 ## CLI Tool
