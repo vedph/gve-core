@@ -7,12 +7,10 @@ using System.Diagnostics;
 using Cadmus.Core.Config;
 using Cadmus.Seed;
 using Serilog.Events;
-using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
 using Cadmus.Api.Controllers;
 using System;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Configuration;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -105,52 +103,13 @@ public static class Program
 
             WebApplication app = builder.Build();
 
-            // forward headers for use with an eventual reverse proxy
-            app.UseForwardedHeaders(new ForwardedHeadersOptions
-            {
-                ForwardedHeaders = ForwardedHeaders.XForwardedFor
-                    | ForwardedHeaders.XForwardedProto
-            });
-
-            // development or production
-            if (builder.Environment.IsDevelopment())
-            {
-                app.UseDeveloperExceptionPage();
-            }
-            else
-            {
-                // https://docs.microsoft.com/en-us/aspnet/core/security/enforcing-ssl?view=aspnetcore-5.0&tabs=visual-studio
-                app.UseExceptionHandler("/Error");
-                if (config.GetValue<bool>("Server:UseHSTS"))
-                {
-                    Console.WriteLine("HSTS: yes");
-                    app.UseHsts();
-                }
-                else
-                {
-                    Console.WriteLine("HSTS: no");
-                }
-            }
-
-            // HTTPS redirection
-            if (config.GetValue<bool>("Server:UseHttpsRedirection"))
-            {
-                Console.WriteLine("HttpsRedirection: yes");
-                app.UseHttpsRedirection();
-            }
-            else
-            {
-                Console.WriteLine("HttpsRedirection: no");
-            }
-
-            // CORS
-            app.UseCors("CorsPolicy");
-            // rate limiter
-            if (!config.GetValue<bool>("RateLimit:IsDisabled"))
-                app.UseRateLimiter();
-            // authentication
-            app.UseAuthentication();
-            app.UseAuthorization();
+            // security pipeline (see ServiceConfigurator.UseSecurityPipeline in
+            // Cadmus.Api.Config): forwarded headers, security headers, exception
+            // handler, HTTPS (HSTS and redirection), CORS, authentication, rate
+            // limiter, authorization. It is configured via the ForwardedHeaders,
+            // SecurityHeaders, Server, AllowedOrigins and RateLimit settings: see
+            // the Cadmus deployment documentation.
+            ServiceConfigurator.UseSecurityPipeline(app, config);
             // proxy
             app.UseResponseCaching();
 
