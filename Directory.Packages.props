@@ -4,20 +4,20 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- solution packages -->
-    <PackageVersion Include="Cadmus.Gve.Parts" Version="7.0.2" />
-    <PackageVersion Include="Cadmus.Gve.Parts.Test" Version="7.0.2" />
-    <PackageVersion Include="Cadmus.Gve.Services" Version="7.0.2" />
-    <PackageVersion Include="Cadmus.Seed.Gve.Parts" Version="7.0.2" />
-    <PackageVersion Include="Cadmus.Seed.Gve.Parts.Test" Version="7.0.2" />
-    <PackageVersion Include="Cadmus.Gve.Api" Version="7.0.2" />
-    <PackageVersion Include="gve" Version="7.0.2" />
-    <PackageVersion Include="Gve.Api" Version="7.0.2" />
-    <PackageVersion Include="Gve.Api.Controllers" Version="7.0.2" />
-    <PackageVersion Include="Gve.Api.Models" Version="7.0.2" />
-    <PackageVersion Include="Gve.Migration" Version="7.0.2" />
-    <PackageVersion Include="Gve.Migration.Test" Version="7.0.2" />
-    <PackageVersion Include="Gve.Text" Version="7.0.2" />
-    <PackageVersion Include="Gve.Text.Test" Version="7.0.2" />
+    <PackageVersion Include="Cadmus.Gve.Parts" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Gve.Parts.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Gve.Services" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Seed.Gve.Parts" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Seed.Gve.Parts.Test" Version="$(Version)" />
+    <PackageVersion Include="Cadmus.Gve.Api" Version="$(Version)" />
+    <PackageVersion Include="gve" Version="$(Version)" />
+    <PackageVersion Include="Gve.Api" Version="$(Version)" />
+    <PackageVersion Include="Gve.Api.Controllers" Version="$(Version)" />
+    <PackageVersion Include="Gve.Api.Models" Version="$(Version)" />
+    <PackageVersion Include="Gve.Migration" Version="$(Version)" />
+    <PackageVersion Include="Gve.Migration.Test" Version="$(Version)" />
+    <PackageVersion Include="Gve.Text" Version="$(Version)" />
+    <PackageVersion Include="Gve.Text.Test" Version="$(Version)" />
     <!-- external packages -->
     <PackageVersion Include="bClipboard" Version="1.0.1" />
     <PackageVersion Include="Cadmus.Api.Config" Version="18.2.0" />

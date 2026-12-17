@@ -1,0 +1,11 @@
+# Projects to publish, one path per line, relative to the repository root.
+# List dependencies first: each project comes after those it depends on.
+# Only the projects listed here are ever packed. Lines with # are comments.
+
+Gve.Text/Gve.Text.csproj
+Cadmus.Gve.Parts/Cadmus.Gve.Parts.csproj
+Cadmus.Seed.Gve.Parts/Cadmus.Seed.Gve.Parts.csproj
+Cadmus.Gve.Services/Cadmus.Gve.Services.csproj
+Gve.Api.Models/Gve.Api.Models.csproj
+Gve.Api.Controllers/Gve.Api.Controllers.csproj
+Gve.Migration/Gve.Migration.csproj
