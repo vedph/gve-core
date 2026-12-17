@@ -6,7 +6,7 @@ Controllers for GVE RESTful API.
 
 This controller is used to manage text transformations via chains.
 
-- `POST api/text/operations/parse`: parses a multi-line text where each line is an operation DSL string. Returns a list of `CharChainOperationSource` objects or an error.
+- `POST api/text/operations/parse`: parses a multi-line text where each line is an operation DSL string. Returns a list of `CharChainOperationSource` objects or an error. Blank lines are ignored. An error message locates the error with its 1-based line and column, e.g. `Missing source ID at line 3, column 6: 1x1- $:t`.
 - `POST api/text/operations/tags`: given a list of operations, calculates and returns their input and output version tags. Output tags depend on context so this endpoint is needed to resolve them without running the operations.
 - `POST api/text/operations/dsl`: given a list of operations, returns their DSL string representation.
 - `POST api/text/operations/run`: runs the specified operations on the specified base text and returns the full result (see below).

@@ -92,7 +92,7 @@ public sealed class CharChainMoveBeforeOperation : CharChainOperation,
     /// <param name="text">The text.</param>
     /// <returns>Operation.</returns>
     /// <exception cref="ArgumentNullException"></exception>
-    /// <exception cref="FormatException">Invalid move operation: {text}</exception>
+    /// <exception cref="OperationParseException">Invalid text.</exception>
     internal static CharChainMoveBeforeOperation ParseOperation(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
@@ -104,7 +104,8 @@ public sealed class CharChainMoveBeforeOperation : CharChainOperation,
         {
             Match m = ToRegex().Match(afterHead);
             if (!m.Success)
-                throw new FormatException($"Invalid move operation: {text}");
+                throw new FormatException(
+                    "Invalid TO locator (expected [@]TO)");
             op.ToAsIndex = m.Groups["tox"].Success;
             op.To = int.Parse(m.Groups["to"].Value, CultureInfo.InvariantCulture);
             return m.Length;

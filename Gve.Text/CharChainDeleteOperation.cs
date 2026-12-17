@@ -89,7 +89,7 @@ public sealed class CharChainDeleteOperation : CharChainOperation
     /// <summary>
     /// Parses the operation. A delete operation has format (whitespaces here
     /// are added to separate components):
-    /// <c>(IT:OT) @ATxRUN OP ^RANK @GROUP [TAGS] {META}</c>,
+    /// <c>(IT:OT) @ATxRUN OP ^RANK @GROUP [FEATS] $SOURCES</c>,
     /// where AT and OP are the only required components.
     /// </summary>
     /// <param name="text">The text.</param>

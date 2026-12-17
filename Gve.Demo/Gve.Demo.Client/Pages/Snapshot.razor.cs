@@ -152,11 +152,9 @@ public partial class Snapshot
         {
             Operations.Clear();
 
-            foreach (string line in OperationText.Replace("\r", "").Split('\n',
-                StringSplitOptions.RemoveEmptyEntries))
+            foreach (CharChainOperation op in
+                CharChainOperation.ParseLines(OperationText))
             {
-                CharChainOperation op = CharChainOperation
-                    .Parse<CharChainOperation>(line);
                 Operations.Add(op);
             }
 

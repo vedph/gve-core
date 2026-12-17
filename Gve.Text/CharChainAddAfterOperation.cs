@@ -91,8 +91,7 @@ public sealed class CharChainAddAfterOperation : CharChainOperation
 
         CharChainAddAfterOperation op = new();
 
-        string body = ParseHeadAndTail(text, op);
-        op.Value = ParseValueBody(body);
+        ParseHeadAndTail(text, op, hasValue: true);
 
         return op;
     }

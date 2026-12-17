@@ -21,7 +21,9 @@ public sealed class TextController : ControllerBase
     /// </summary>
     /// <param name="model">The parsable text model.</param>
     /// <returns>Object with either <c>result</c> (a list of operations) or
-    /// <c>error</c> (an error message).</returns>
+    /// <c>error</c> (an error message). On a parsing error, the message
+    /// locates it with its 1-based line and column numbers, e.g.
+    /// <c>Missing source ID at line 2, column 6: 1x1- $:t</c>.</returns>
     [HttpPost("operations/parse")]
     [Produces("application/json")]
     public ResultWrapperModel<IList<CharChainOperationSource>>
@@ -29,14 +31,9 @@ public sealed class TextController : ControllerBase
     {
         try
         {
-            List<CharChainOperationSource> operations = [];
-            foreach (string line in model.Text.Split('\n',
-                StringSplitOptions.RemoveEmptyEntries))
-            {
-                CharChainOperation op = CharChainOperation
-                    .Parse<CharChainOperation>(line);
-                operations.Add(new CharChainOperationSource(op));
-            }
+            List<CharChainOperationSource> operations = [.. CharChainOperation
+                .ParseLines(model.Text)
+                .Select(op => new CharChainOperationSource(op))];
             return new ResultWrapperModel<IList<CharChainOperationSource>>(
                 operations);
         }

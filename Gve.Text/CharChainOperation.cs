@@ -77,8 +77,9 @@ public abstract partial class CharChainOperation(OperationType type) :
         @"(?:\s*\^(?<rank>[0-9]+))?(?:\s*@(?<group>[^[\s]+))?(?:\s*\[(?<feats>(?:[^]]|""[^""]*"")*)\])?$")]
     private static partial Regex TailRegex();
 
-    // operation feature
-    [GeneratedRegex(@"\s*(?:[^:=]+)(?:(?:=|:=|==)(?:(?:""(?:[^""\\]|\\.)*"")|(?:[^\s]+)))?")]
+    // operation feature (names cannot contain whitespace, so that flag-like
+    // features like [!a !b] are correctly split)
+    [GeneratedRegex(@"\s*(?:[^\s:=]+)(?:(?:=|:=|==)(?:(?:""(?:[^""\\]|\\.)*"")|(?:[^\s]+)))?")]
     private static partial Regex FeatureRegex();
 
     // 1=operator
@@ -222,13 +223,49 @@ public abstract partial class CharChainOperation(OperationType type) :
     /// <param name="body">The raw body text.</param>
     /// <returns>Parsed value, or null when <paramref name="body"/> is empty.
     /// </returns>
-    protected static string? ParseValueBody(string body)
+    /// <exception cref="OperationParseException">Unterminated quoted value,
+    /// or unexpected text after it.</exception>
+    protected static string? ParseValueBody(string body) =>
+        ParseValueBody(body ?? "", body ?? "", 0);
+
+    /// <summary>
+    /// Parses the body string of an operation value, as located at
+    /// <paramref name="offset"/> in the full operation <paramref name="text"/>
+    /// (used for error positions).
+    /// </summary>
+    private static string? ParseValueBody(string body, string text, int offset)
     {
-        if (string.IsNullOrEmpty(body)) return null;
-        body = body.Trim();
-        if (body.Length >= 2 && body[0] == '"' && body[^1] == '"')
-            return UnescapeValue(body[1..^1]);
-        return body;
+        int start = 0;
+        while (start < body.Length && char.IsWhiteSpace(body[start])) start++;
+        string value = body.Trim();
+        if (value.Length == 0) return null;
+
+        // unquoted values are taken as they are
+        if (value[0] != '"') return value;
+
+        // quoted: find the closing quote, skipping escapes
+        int pos = offset + start;
+        int i = 1;
+        while (i < value.Length && value[i] != '"')
+            i += value[i] == '\\' && i + 1 < value.Length ? 2 : 1;
+
+        if (i >= value.Length)
+        {
+            throw new OperationParseException("Unterminated quoted value",
+                text, pos, value.Length);
+        }
+        if (i < value.Length - 1)
+        {
+            string rest = value[(i + 1)..];
+            int lead = rest.Length - rest.TrimStart().Length;
+            rest = rest.Trim();
+            throw new OperationParseException(
+                $"Unexpected text after quoted value: \"{rest}\"" +
+                (rest.StartsWith(OperationSourceDsl.PREFIX)
+                    ? " (sources must be preceded by a space)" : ""),
+                text, pos + i + 1 + lead, rest.Length);
+        }
+        return UnescapeValue(value[1..i]);
     }
 
     private static string UnescapeValue(string value)
@@ -268,32 +305,141 @@ public abstract partial class CharChainOperation(OperationType type) :
 
     /// <summary>
     /// Appends the head part of an operation to the specified string builder.
-    /// The head is ATxRUN (optionally preceded by @) followed by OP.
+    /// The head is <c>(ITAG:OTAG)</c> (only when any of the tags is set),
+    /// followed by ATxRUN (optionally preceded by @), followed by OP.
     /// </summary>
     /// <param name="sb">The target.</param>
     protected void AppendHead(StringBuilder sb)
     {
+        if (!string.IsNullOrEmpty(InputTag) || !string.IsNullOrEmpty(OutputTag))
+        {
+            sb.Append('(').Append(InputTag).Append(':').Append(OutputTag)
+              .Append(')');
+        }
         if (AtAsIndex) sb.Append('@');
         sb.Append(At).Append('×').Append(Run).Append(TYPE_SYMBOLS[(int)Type]);
     }
 
     /// <summary>
     /// Appends the tail part of an operation to the specified string builder.
+    /// The tail is <c>^RANK@GROUP [FEATS] $SOURCE...</c>, where each component
+    /// is present only when set.
     /// </summary>
     /// <param name="sb">The target.</param>
     protected void AppendTail(StringBuilder sb)
     {
         // ^RANK@GROUP [NAME[=VALUE] or NAME[="VALUE"]]
         // (if NAME starts with !, remove it from the features)
-        if (GroupId != null || Features.Count > 0)
+        if (Rank != 0) sb.Append('^').Append(Rank);
+
+        if (!string.IsNullOrEmpty(GroupId)) sb.Append('@').Append(GroupId);
+
+        if (Features?.Count > 0)
+            sb.Append(" [").AppendJoin(" ", Features).Append(']');
+
+        // $ID:TYPE:RANK:NOTE for each source
+        if (Sources != null)
         {
-            if (Rank != 0) sb.Append('^').Append(Rank);
-
-            if (!string.IsNullOrEmpty(GroupId)) sb.Append('@').Append(GroupId);
-
-            if (Features.Count > 0)
-                sb.Append(" [").AppendJoin(" ", Features).Append(']');
+            foreach (OperationSource source in Sources)
+            {
+                sb.Append(' ');
+                OperationSourceDsl.Append(sb, source);
+            }
         }
+    }
+
+    /// <summary>
+    /// Finds the start of the sources section in the specified text, i.e.
+    /// the first <c>$</c> which is preceded by whitespace and is outside
+    /// any quoted value or features brackets.
+    /// </summary>
+    /// <param name="text">The text to scan.</param>
+    /// <returns>The index of the <c>$</c> or -1 if not found.</returns>
+    private static int FindSourcesStart(string text)
+    {
+        bool inQuote = false;
+        int depth = 0;
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (inQuote)
+            {
+                if (c == '\\') i++;
+                else if (c == '"') inQuote = false;
+                continue;
+            }
+            switch (c)
+            {
+                case '"':
+                    inQuote = true;
+                    break;
+                case '[':
+                    depth++;
+                    break;
+                case ']':
+                    if (depth > 0) depth--;
+                    break;
+                case OperationSourceDsl.PREFIX:
+                    if (depth == 0 && i > 0 && char.IsWhiteSpace(text[i - 1]))
+                        return i;
+                    break;
+            }
+        }
+        return -1;
+    }
+
+    private static int ParseNumber(string text, Group group, int offset,
+        string name)
+    {
+        if (!int.TryParse(group.Value, NumberStyles.None,
+            CultureInfo.InvariantCulture, out int n))
+        {
+            throw new OperationParseException(
+                $"Invalid {name} \"{group.Value}\"",
+                text, offset + group.Index, group.Length);
+        }
+        return n;
+    }
+
+    private static void ParseFeatures(string text, Group feats, int offset,
+        CharChainOperation operation)
+    {
+        string content = feats.Value;
+        int contentPos = offset + feats.Index;
+        int last = 0;
+
+        foreach (Match m in FeatureRegex().Matches(content))
+        {
+            CheckNoGap(text, content, last, m.Index, contentPos);
+
+            string feature = m.Value.TrimStart();
+            int featurePos = contentPos + m.Index + (m.Length - feature.Length);
+            try
+            {
+                operation.Features.Add(OperationFeature.Parse(feature));
+            }
+            catch (FormatException)
+            {
+                throw new OperationParseException(
+                    $"Invalid feature \"{feature}\"",
+                    text, featurePos, feature.Length);
+            }
+            last = m.Index + m.Length;
+        }
+        CheckNoGap(text, content, last, content.Length, contentPos);
+    }
+
+    private static void CheckNoGap(string text, string content, int start,
+        int end, int contentPos)
+    {
+        string gap = content[start..end];
+        if (string.IsNullOrWhiteSpace(gap)) return;
+
+        int lead = gap.Length - gap.TrimStart().Length;
+        throw new OperationParseException(
+            $"Invalid feature \"{gap.Trim()}\"",
+            text, contentPos + start + lead, gap.Trim().Length);
     }
 
     /// <summary>
@@ -326,8 +472,12 @@ public abstract partial class CharChainOperation(OperationType type) :
     }
 
     /// <summary>
-    /// Parse head and tail parts of the specified text representing an
+    /// Parse head, body and tail parts of the specified text representing an
     /// operation, storing values into <paramref name="operation"/>.
+    /// The full syntax is
+    /// <c>(ITAG:OTAG)[@]AT×RUN OP [TO] [VALUE] ^RANK@GROUP [FEATS] $SOURCES</c>
+    /// (see the DSL documentation for details). Any text which cannot be
+    /// assigned to a component is reported as an error.
     /// </summary>
     /// <param name="text">Text.</param>
     /// <param name="operation">Target operation.</param>
@@ -339,63 +489,112 @@ public abstract partial class CharChainOperation(OperationType type) :
     /// the number of characters it consumed. This runs before tail
     /// extraction so that a leading <c>@</c> belonging to that locator is
     /// not mistaken for the <c>@GROUP</c> tail marker (which also starts
-    /// with <c>@</c>).</param>
+    /// with <c>@</c>). This can throw a <see cref="FormatException"/>,
+    /// which gets wrapped into an <see cref="OperationParseException"/>
+    /// located at the start of the extra text.</param>
+    /// <param name="hasValue">True if the operation has a VALUE body (replace,
+    /// add before/after): in this case the body is parsed and assigned to
+    /// <see cref="Value"/>. When false, any body text is an error.</param>
     /// <returns>The body part of the text, i.e. whatever is left between
     /// the head (plus any text consumed by <paramref name="consumeExtra"/>)
     /// and the tail.</returns>
-    /// <exception cref="FormatException">Invalid text.</exception>
+    /// <exception cref="ArgumentNullException">text or operation</exception>
+    /// <exception cref="OperationParseException">Invalid text.</exception>
     protected static string ParseHeadAndTail(string text,
-        CharChainOperation operation, Func<string, int>? consumeExtra = null)
+        CharChainOperation operation, Func<string, int>? consumeExtra = null,
+        bool hasValue = false)
     {
         ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(operation);
 
         // head: (IT:OT) @ATxRUN or ATxRUN followed by OP
         Match head = HeadRegex().Match(text);
         if (!head.Success)
-            throw new FormatException($"Invalid operation head: {text}");
+        {
+            throw new OperationParseException(
+                "Invalid operation head (expected [(ITAG:OTAG)][@]AT[×RUN] " +
+                "followed by an operator)", text, 0, text.Length);
+        }
 
         operation.InputTag = GetOptionalArgValue(head.Groups["it"].Value);
         operation.OutputTag = GetOptionalArgValue(head.Groups["ot"].Value);
 
         operation.AtAsIndex = head.Groups["atx"].Success;
-        operation.At = int.Parse(head.Groups["at"].Value,
-            CultureInfo.InvariantCulture);
+        operation.At = ParseNumber(text, head.Groups["at"], 0, "AT");
         if (head.Groups["run"].Success)
-        {
-            operation.Run = int.Parse(head.Groups["run"].Value,
-                CultureInfo.InvariantCulture);
-        }
+            operation.Run = ParseNumber(text, head.Groups["run"], 0, "RUN");
 
         // let the caller consume any type-specific locator (e.g. TO) coming
         // right after the head, before the tail is extracted from what's
         // left; this avoids a leading @ in that locator being swallowed by
         // the tail's @GROUP marker
         string afterHead = text[head.Length..];
-        int extraLength = consumeExtra?.Invoke(afterHead) ?? 0;
-        string remainder = afterHead[extraLength..];
+        int extraLength;
+        try
+        {
+            extraLength = consumeExtra?.Invoke(afterHead) ?? 0;
+        }
+        catch (Exception ex) when (ex is FormatException or OverflowException
+            && ex is not OperationParseException)
+        {
+            throw new OperationParseException(ex.Message, text, head.Length,
+                Math.Max(1, afterHead.Length));
+        }
 
-        // tail: ^RANK@GROUP [FEATS]
+        int offset = head.Length + extraLength;
+        string remainder = text[offset..].TrimEnd();
+
+        // sources: $ID:TYPE:RANK:NOTE... at the end
+        int sourcesStart = FindSourcesStart(remainder);
+        if (sourcesStart > -1)
+        {
+            operation.Sources = OperationSourceDsl.ParseAll(text,
+                offset + sourcesStart);
+            remainder = remainder[..sourcesStart].TrimEnd();
+        }
+
+        // tail: ^RANK@GROUP [FEATS] (all optional, so this always matches)
         Match tail = TailRegex().Match(remainder);
-        if (!tail.Success)
-            throw new FormatException($"Invalid operation tail: {text}");
 
-        operation.Rank = tail.Groups["rank"].Success
-            ? short.Parse(tail.Groups["rank"].Value, CultureInfo.InvariantCulture)
-            : (short)0;
+        if (tail.Groups["rank"].Success)
+        {
+            Group rank = tail.Groups["rank"];
+            if (!short.TryParse(rank.Value, NumberStyles.None,
+                CultureInfo.InvariantCulture, out short n))
+            {
+                throw new OperationParseException(
+                    $"Invalid RANK \"{rank.Value}\" (expected an integer " +
+                    $"between 0 and {short.MaxValue})",
+                    text, offset + rank.Index, rank.Length);
+            }
+            operation.Rank = n;
+        }
+        else
+        {
+            operation.Rank = 0;
+        }
         operation.GroupId = GetOptionalArgValue(tail.Groups["group"].Value);
 
         if (tail.Groups["feats"].Success)
-        {
-            foreach (string feats in FeatureRegex()
-                .Matches(tail.Groups["feats"].Value)
-                .Select(m => m.Value))
-            {
-                operation.Features.Add(OperationFeature.Parse(feats.Trim()));
-            }
-        }
+            ParseFeatures(text, tail.Groups["feats"], offset, operation);
 
-        // return text minus head, extra locator, and tail
-        return remainder[..^tail.Length];
+        // body: text minus head, extra locator, tail, and sources
+        string body = remainder[..^tail.Length];
+        if (hasValue)
+        {
+            operation.Value = ParseValueBody(body, text, offset);
+        }
+        else if (!string.IsNullOrWhiteSpace(body))
+        {
+            int lead = body.Length - body.TrimStart().Length;
+            string unexpected = body.Trim();
+            throw new OperationParseException(
+                $"Unexpected text \"{unexpected}\"" +
+                (unexpected.Contains(OperationSourceDsl.PREFIX)
+                    ? " (sources must be preceded by a space)" : ""),
+                text, offset + lead, unexpected.Length);
+        }
+        return body;
     }
 
     /// <summary>
@@ -634,14 +833,22 @@ public abstract partial class CharChainOperation(OperationType type) :
     /// <param name="text">The text.</param>
     /// <returns>Operation.</returns>
     /// <exception cref="ArgumentNullException">text</exception>
-    /// <exception cref="FormatException">Parsing error</exception>
+    /// <exception cref="OperationParseException">Parsing error. This is
+    /// a <see cref="FormatException"/> carrying the error's location in
+    /// <paramref name="text"/>.</exception>
     public static O Parse<O>(string text) where O : CharChainOperation
     {
         ArgumentNullException.ThrowIfNull(text);
 
         Match m = LocOpRegex().Match(text);
         if (!m.Success)
-            throw new FormatException($"Invalid operation: {text}");
+        {
+            throw new OperationParseException(
+                "Invalid operation (expected [(ITAG:OTAG)][@]AT[×RUN] " +
+                "followed by an operator among " +
+                string.Join(" ", TYPE_SYMBOLS) + ")",
+                text, 0, text.Length);
+        }
 
         OperationType type = GetOperationType(m.Groups[1].Value);
         return type switch
@@ -665,6 +872,39 @@ public abstract partial class CharChainOperation(OperationType type) :
             _ => throw new FormatException(
                 $"Invalid operation type: {GetOperationType(text)}")
         };
+    }
+
+    /// <summary>
+    /// Parses the specified multi-line text, where each non-blank line
+    /// represents an operation. Lines can be delimited by LF or CRLF.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>Operations, in their order.</returns>
+    /// <exception cref="ArgumentNullException">text</exception>
+    /// <exception cref="OperationParseException">Parsing error, with its
+    /// <see cref="OperationParseException.Line"/> set to the 1-based number
+    /// of the line containing the error.</exception>
+    public static IList<CharChainOperation> ParseLines(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        List<CharChainOperation> operations = [];
+        string[] lines = text.Split('\n');
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i].TrimEnd('\r');
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            try
+            {
+                operations.Add(Parse<CharChainOperation>(line));
+            }
+            catch (OperationParseException ex)
+            {
+                throw new OperationParseException(ex.Reason, ex.Text,
+                    ex.Position, ex.Length, i + 1);
+            }
+        }
+        return operations;
     }
 
     /// <summary>

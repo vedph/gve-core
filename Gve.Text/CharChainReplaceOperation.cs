@@ -90,8 +90,7 @@ public sealed class CharChainReplaceOperation : CharChainOperation
 
         CharChainReplaceOperation op = new();
 
-        string body = ParseHeadAndTail(text, op);
-        op.Value = ParseValueBody(body);
+        ParseHeadAndTail(text, op, hasValue: true);
 
         return op;
     }
