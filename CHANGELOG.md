@@ -1,5 +1,6 @@
 ﻿# History
 
+- 2026-12-20: updated packages.
 - 2026-12-17: operations DSL now covers all operation data, with full roundtrip:
   - added operation **sources** to the DSL, as space-delimited items appended at the end, with format `$ID:TYPE:RANK:NOTE` (only `ID` required; empty fields are left empty and trailing ones omitted; values with whitespace, `:`, `"` or `\` are quoted, with `\` escapes). E.g. `14×1="O" [immediate=1] $goethe_1:hand::"A note here" $riemer`. Reader/writer in new `OperationSourceDsl`.
   - fix: `ToString` now writes the `(ITAG:OTAG)` tags, and `^RANK` also when there are no group or features (both were lost in roundtrip).
