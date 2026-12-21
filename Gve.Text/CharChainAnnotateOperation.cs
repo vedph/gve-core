@@ -30,7 +30,7 @@ public sealed class CharChainAnnotateOperation : CharChainOperation
         ArgumentNullException.ThrowIfNull(context);
 
         // get tags
-        (string inputTag, string outputTag) = GetTags(context);
+        (string inputTag, string outputTag) = GetExecutionTags(context);
 
         // clone version
         context.Chain.AddVersion(inputTag, outputTag);

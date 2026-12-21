@@ -1,5 +1,14 @@
 ﻿# History
 
+- 2026-12-21: 🐛 fixes to character chains, found by comparing the results of random operations with an independent simulation (each covered by regression tests):
+  - adding more characters after the last one added the links between them twice, so that later operations on these characters gave wrong texts (e.g. losing characters), or looped forever (swaps). `InsertAfter` and `InsertRangeAfter` added nodes and links before delegating to `Append`/`AppendRange`, which added them again.
+  - deleting (or replacing) a range of nodes at the end of the text left the old tail link in the new version, so that anything later added after its end was lost, and moving a node after its last one deleted the node.
+  - moving a node after the node preceding it (i.e. already in place) deleted it; it now leaves the text unchanged, like moving ranges already in place (also for `MoveBefore`, whose adjacency check was ineffective).
+  - replacing more characters with an empty value threw an index out of range error: it now deletes them.
+  - an operation with an explicit output tag equal to an existing version (other than its input) merged the two versions into a corrupt one, which could make the request loop forever: it now throws an error (`GetExecutionTags`).
+  - moving nodes added them again to the chain's nodes list.
+  - a base text with characters outside the Basic Multilingual Plane (e.g. 𝔄) was refused by the API, as each UTF-16 code unit is a node, and JSON cannot read lone surrogates by default: `CharChainNode` now reads and writes them via `Utf16CharJsonConverter` and `Utf16StringJsonConverter`.
+  - fixed the setup of two annotation tests, which wrote into an existing version.
 - 2026-12-20: updated packages.
 - 2026-12-17: operations DSL now covers all operation data, with full roundtrip:
   - added operation **sources** to the DSL, as space-delimited items appended at the end, with format `$ID:TYPE:RANK:NOTE` (only `ID` required; empty fields are left empty and trailing ones omitted; values with whitespace, `:`, `"` or `\` are quoted, with `\` escapes). E.g. `14×1="O" [immediate=1] $goethe_1:hand::"A note here" $riemer`. Reader/writer in new `OperationSourceDsl`.

@@ -717,9 +717,11 @@ public class Chain<T>
         // last nodes: -:A [A] (A:B [B] B:C [C] C:-)
         if (right?.IsTail == true)
         {
-            // copy the source state into a new one excluding left + inner links
+            // copy the source state into a new one excluding left + inner
+            // links + the old tail link (C:-), replaced by the new one
             links = GetLinksBetween(tag, firstNode, lastNode);
             links.Add(left!);
+            links.Add(right);
             AddVersion(tag, newTag, [.. links]);
 
             // add new tail link
@@ -791,6 +793,16 @@ public class Chain<T>
     }
 
     /// <summary>
+    /// Adds the specified node to the nodes of this chain, unless already
+    /// present (as happens when moving a node).
+    /// </summary>
+    /// <param name="node">The node.</param>
+    private void AddNode(ChainNode<T> node)
+    {
+        if (!_nodes.Contains(node)) _nodes.Add(node);
+    }
+
+    /// <summary>
     /// Inserts <paramref name="newNode"/> before <paramref name="refNode"/>,
     /// unless the reference node is not connected.
     /// </summary>
@@ -818,7 +830,7 @@ public class Chain<T>
         // supply ID to newNode if it does not have one
         SupplyNodeMetadata(newNode, newTag);
         // add the new node
-        _nodes.Add(newNode);
+        AddNode(newNode);
 
         // insert [X] before head:
         // -:A [A] A:B ([B]) B:-
@@ -906,10 +918,18 @@ public class Chain<T>
         // nope if node is not connected to any other node
         if (link == null) return false;
 
+        // insert [X] after tail = append (which adds the node)
+        // -:A [A] A:B ([B]) B:-
+        if (link.IsTail)
+        {
+            Append(tag, newTag, newNode);
+            return true;
+        }
+
         // supply ID to newNode if it does not have one
         SupplyNodeMetadata(newNode, newTag);
         // add the new node
-        _nodes.Add(newNode);
+        AddNode(newNode);
 
         // insert [X] after head:
         // -:A ([A]) A:B [B] B:-
@@ -929,14 +949,6 @@ public class Chain<T>
             // if newTag is the same as tag, delete the old link
             if (tag == newTag) _links.Remove(link);
 
-            return true;
-        }
-
-        // insert [X] after tail = append
-        // -:A [A] A:B ([B]) B:-
-        if (link.IsTail)
-        {
-            Append(tag, newTag, newNode);
             return true;
         }
 
@@ -1081,6 +1093,14 @@ public class Chain<T>
         ChainLink<T>? link = GetNodeNextLink(tag, refNode);
         if (link == null) return false;
 
+        // insert [X] X:Y [Y] after tail = append (which adds the nodes and
+        // the links between them: adding them here too would duplicate them)
+        if (link.IsTail)
+        {
+            AppendRange(tag, newTag, newNodes);
+            return true;
+        }
+
         // supply IDs to newNodes if they do not have one
         SupplyNodeMetadata(newNodes, newTag);
         // add nodes
@@ -1106,13 +1126,6 @@ public class Chain<T>
             // if newTag is the same as tag, delete the old link
             if (tag == newTag) _links.Remove(link);
 
-            return true;
-        }
-
-        // insert [X] X:Y [Y] after tail = append
-        if (link.IsTail)
-        {
-            AppendRange(tag, newTag, newNodes);
             return true;
         }
 
@@ -1187,7 +1200,7 @@ public class Chain<T>
         _links.Add(new ChainLink<T>(newTag, newNode, null));
 
         // add the new node
-        _nodes.Add(newNode);
+        AddNode(newNode);
     }
 
     /// <summary>
@@ -1305,6 +1318,10 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(lastNode);
         ArgumentNullException.ThrowIfNull(newNodes);
 
+        // replacing with nothing is deleting
+        if (newNodes.Count == 0)
+            return DeleteRange(tag, newTag, firstNode, lastNode);
+
         if (!InsertRangeBefore(tag, newTag, firstNode, newNodes)) return false;
         return DeleteRange(newTag, newTag, firstNode, lastNode);
     }
@@ -1331,10 +1348,13 @@ public class Chain<T>
         // nope if node is the same as refNode
         if (node == refNode) return false;
 
-        // if node is immediately after refNode, swap them
-        if (IsNodeAfter(tag, node, refNode, 0, 0))
+        // if node is immediately before refNode, it is already in place:
+        // nothing to do but copy the version (inserting it before refNode
+        // would link it to itself)
+        if (GetNextNode(tag, node) == refNode)
         {
-            return Swap(tag, newTag, refNode, node);
+            AddVersion(tag, newTag);
+            return true;
         }
 
         // else insert before node refNode and delete node
@@ -1360,6 +1380,15 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(refNode);
 
         if (node == refNode) return false;
+
+        // if node is immediately after refNode, it is already in place:
+        // nothing to do but copy the version (inserting it after refNode
+        // would link it to itself, and deleting it would drop it)
+        if (GetNextNode(tag, refNode) == node)
+        {
+            AddVersion(tag, newTag);
+            return true;
+        }
 
         if (!InsertAfter(tag, newTag, refNode, node)) return false;
         return Delete(newTag, newTag, node);

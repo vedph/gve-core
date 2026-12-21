@@ -33,7 +33,7 @@ public sealed class CharChainAddBeforeOperation : CharChainOperation
         if (string.IsNullOrEmpty(Value)) return;
 
         // get tags
-        (string inputTag, string outputTag) = GetTags(context);
+        (string inputTag, string outputTag) = GetExecutionTags(context);
 
         // get ref node
         IList<ChainNode<char>> nodes = GetReferenceNodes(context.Chain, inputTag);

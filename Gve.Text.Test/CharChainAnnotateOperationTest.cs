@@ -47,7 +47,7 @@ public sealed class CharChainAnnotateOperationTest
     {
         // annotate A in ABC
         ChainOperationContext<char> context = new();
-        context.Chain.AppendRange("v0", "v1", TestHelper.GetNodesFrom("ABC"));
+        context.Chain.AppendRange("", "v0", TestHelper.GetNodesFrom("ABC"));
         CharChainAnnotateOperation op = new()
         {
             At = 0,
@@ -84,7 +84,7 @@ public sealed class CharChainAnnotateOperationTest
     {
         // annotate BC in ABC
         ChainOperationContext<char> context = new();
-        context.Chain.AppendRange("v0", "v1", TestHelper.GetNodesFrom("ABC"));
+        context.Chain.AppendRange("", "v0", TestHelper.GetNodesFrom("ABC"));
         CharChainAnnotateOperation op = new()
         {
             At = 1,

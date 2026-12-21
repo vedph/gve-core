@@ -104,6 +104,31 @@ public abstract partial class CharChainOperation(OperationType type) :
     }
 
     /// <summary>
+    /// Gets the input and output tags for executing this operation in the
+    /// received <paramref name="context"/>, like <see cref="GetTags"/>, but
+    /// ensuring that the output version does not already exist (unless it
+    /// is the input version itself, changed in place): writing into another
+    /// existing version would merge two texts into a corrupt one.
+    /// </summary>
+    /// <param name="context">The context.</param>
+    /// <returns>Input and output tags.</returns>
+    /// <exception cref="ArgumentNullException">context</exception>
+    /// <exception cref="InvalidOperationException">The output version
+    /// already exists.</exception>
+    protected (string inputTag, string outputTag) GetExecutionTags(
+        ChainOperationContext<char> context)
+    {
+        (string inputTag, string outputTag) = GetTags(context);
+        if (outputTag != inputTag && context.Chain.HasVersion(outputTag))
+        {
+            throw new InvalidOperationException(
+                $"The output version {outputTag} already exists: " +
+                ToString());
+        }
+        return (inputTag, outputTag);
+    }
+
+    /// <summary>
     /// Gets the nodes referenced by this operation in relation with the
     /// specified <paramref name="chain"/> and <paramref name="tag"/>.
     /// </summary>

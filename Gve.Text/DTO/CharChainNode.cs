@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace Gve.Text.DTO;
 
@@ -19,13 +20,17 @@ public class CharChainNode
     public int Index { get; set; }
 
     /// <summary>
-    /// The node label.
+    /// The node label. This can be a lone UTF-16 surrogate, when the node
+    /// is half of a character outside the Basic Multilingual Plane.
     /// </summary>
+    [JsonConverter(typeof(Utf16StringJsonConverter))]
     public string Label { get; set; } = "";
 
     /// <summary>
-    /// The data attached to this node.
+    /// The data attached to this node: a UTF-16 code unit, which can be
+    /// a lone surrogate.
     /// </summary>
+    [JsonConverter(typeof(Utf16CharJsonConverter))]
     public char Data { get; set; }
 
     /// <summary>

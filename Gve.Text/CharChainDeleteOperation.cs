@@ -36,7 +36,7 @@ public sealed class CharChainDeleteOperation : CharChainOperation
         ArgumentNullException.ThrowIfNull(context);
 
         // get tags
-        (string inputTag, string outputTag) = GetTags(context);
+        (string inputTag, string outputTag) = GetExecutionTags(context);
 
         // get target nodes
         IList<ChainNode<char>> nodes = GetReferenceNodes(context.Chain, inputTag);
