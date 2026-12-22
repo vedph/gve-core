@@ -1,5 +1,7 @@
 ﻿# History
 
+## 7.1.0
+
 - 2026-12-21: 🐛 fixes to character chains, found by comparing the results of random operations with an independent simulation (each covered by regression tests):
   - adding more characters after the last one added the links between them twice, so that later operations on these characters gave wrong texts (e.g. losing characters), or looped forever (swaps). `InsertAfter` and `InsertRangeAfter` added nodes and links before delegating to `Append`/`AppendRange`, which added them again.
   - deleting (or replacing) a range of nodes at the end of the text left the old tail link in the new version, so that anything later added after its end was lost, and moving a node after its last one deleted the node.
