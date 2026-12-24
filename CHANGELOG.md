@@ -1,5 +1,7 @@
 ﻿# History
 
+- 2026-12-23: updated packages.
+
 ## 7.1.0
 
 - 2026-12-21: 🐛 fixes to character chains, found by comparing the results of random operations with an independent simulation (each covered by regression tests):
