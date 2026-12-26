@@ -1,0 +1,19 @@
+{
+  "parts": {
+    "it.vedph.gve.hands": {
+      "thesauriIds": [
+        "gve-hand-tags",
+        "gve-hand-tools",
+        "gve-hand-colors"
+      ]
+    },
+    "it.vedph.gve.snapshot": {
+      "thesauriIds": [
+        "snapshot-feat-names",
+        "snapshot-feat-values",
+        "snapshot-source-ids",
+        "snapshot-source-types"
+      ]
+    }
+  }
+}
