@@ -104,7 +104,7 @@ Decisions:
 - [x] **C26 sentence split filter**: after the first parenthesis it never left the "black" section, so that the next sentences, even in the next items, were not split. A stop right after the parenthesis was ignored, too. Found in the test on real data.
 - [x] **C27 Sidonius sample**: `samples/tei-simple.md` shows the current output, generated from `cadmus-sidon`.
 - [x] **C12 composites**: composite filters and renderers are configurable from JSON, with option `InnerKey` as in GVE.
-- [ ] **C31** (from C12) duplicated classes: `XmlTextTreeRendererOptions` (same code in `Proteus.Rendering` and `Cadmus.Export.ML`); `MongoThesRendererFilterOptions` (in `Cadmus.Export` and `Cadmus.Export.Json`); standard factory providers (`StandardRenderingFactoryProvider` in `Cadmus.Export`, `StandardCadmusRenderingFactoryProvider` in `Cadmus.Api.Services`).
+- [x] **C31** (from C12) duplicated classes: the second one of each pair is now obsolete, and just uses the first one. `XmlTextTreeRendererOptions` (`Proteus.Rendering` and `Cadmus.Export.ML`); standard factory providers (`StandardRenderingFactoryProvider` in `Cadmus.Export`, `StandardCadmusRenderingFactoryProvider` in `Cadmus.Api.Services`). The two `MongoThesRendererFilterOptions` only share their name: they are for different filters, with different defaults.
 - [ ] **C32** (from C12) apparatus helper, renderers and filters limited to token layers.
 - [x] **C14 merging features without value**: `ExportedSegment.MergeSegments` (`Proteus.Rendering`) threw when a feature had a null value. GVE still uses empty values, which is harmless. Also, merging no more changes the source tree.
 - [x] **C15 order of text filters**: they are now applied in the order of `FilterKeys` (before, in that of `TextFilters`).
@@ -123,7 +123,7 @@ Decisions:
 
 ## Suggested Order
 
-1. C31: duplicated classes and providers, then C13
+1. C13: preview scripts
 2. G17, when a real example of another structure is available
 3. the others
 
