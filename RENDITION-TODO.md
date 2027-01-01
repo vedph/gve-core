@@ -113,13 +113,15 @@ Decisions:
 - [x] **C22 duplicated base reading** (decided on 2027-01-01): when no entry is accepted, the first one whose reading is exactly equal to the base text is the `lem`, with its witnesses, both in the embedded and in the stand-off apparatus.
 - [ ] **C23 `app-parallel` filter**: version tags leak between branches, and entries spanning more segments are repeated. No effect on the builtin TEI output.
 - [x] **C20 subrange**: an entry with a `Subrange` has its full reading in the three TEI outputs.
-- [ ] **C28 more subranges per witness**: when a witness has variants for different words in entries of the same fragment, each reading has only one of them. They should be combined.
+- [x] **C28 more subranges per witness** (decided on 2027-01-01): when a witness has variants for different words in entries of the same fragment, they are combined in a single reading. See the design at the end of this document.
+- [ ] **C30 tag and omission**: when an entry has a tag, its `type` is the tag only, and the type for omissions (`ZeroVariantType`) is lost. They cannot be both in `type`, which in TEI is a single word.
 - [ ] **C29** `GroupId` of apparatus entries is not rendered.
 - [ ] **C18 single document**: option for text and layers in the same TEI document, if required.
 - [ ] **C13 preview scripts**: XSLT scripts written for the older JSON to XML conversion may need an update.
 
 ## Suggested Order
 
+1. C30: type of tagged omissions (proposed next)
 1. C12: configuration (composite components, duplicated classes and providers), then C13
 2. G17, when a real example of another structure is available
 3. the others
@@ -179,3 +181,46 @@ Status: **implemented** on 2027-01-01.
 The user described the intended use of the apparatus: the base text is the established critical text; entries record discarded variants (from witnesses, or conjectures), or are notes with any sort of comment. So, a note is never a reading.
 
 **Breaking**: the output of parallel segmentation changes (`wit`, `resp`, `n`, lines, `lem`).
+
+## Design: Combined Readings (C28)
+
+Status: **implemented** on 2027-01-01 (`ApparatusVariantBuilder`).
+
+**Cause.** Each entry is rendered on its own, with the base text around its subrange. So, when a witness has variants for different words in entries of the same fragment, it is in more readings, each with only one of its variants, and none of them is its text. In parallel segmentation the text of that witness cannot be rebuilt.
+
+**Core idea: first get the readings, then render them.** A new component (in `Cadmus.Export`, next to `ApparatusReading`) gets from a fragment and its text the list of its readings: each has its text, the entries it comes from, and its witnesses. `TeiAppHelper` renders readings rather than entries, so that the three TEI outputs share the same logic.
+
+**Rule.** The entries of a witness in a fragment are combined into a single reading when:
+
+1. all have a usable subrange;
+2. their subranges have no word in common (else they are alternatives, e.g. before and after correction);
+3. the note of the witness is the same in all of them (usually none), and so is the tag of the entries.
+
+In any other case nothing changes: the witness stays in each reading.
+
+**Effects**
+
+- Entries which are accepted, or equal to the base text, add nothing to the combined reading: so a witness is no longer both in `lem` and in a `rdg`.
+- Witnesses sharing the same set of variants share the same `rdg`. Its `n` lists the original entries (e.g. `n="1 2"`), and it has all their notes.
+- An entry left without witnesses and authors is not rendered by itself, as its variant is in the combined readings. It is kept when it is the lemma, or when it is equal to the base text and has a note, which would be lost.
+- Fragments without subranges are never changed.
+
+**Example**: text `de nominibus dubiis`; entry 1 is `a` for word 1 (A, B), entry 2 is `dubii` for word 3 (A, C):
+
+```xml
+<app>
+  <lem>de nominibus dubiis</lem>
+  <rdg n="1" wit="#B">a nominibus dubiis</rdg>
+  <rdg n="1 2" wit="#A">a nominibus dubii</rdg>
+  <rdg n="2" wit="#C">de nominibus dubii</rdg>
+</app>
+```
+
+**Prototype** (outside the repositories, rendering with the current parallel segmentation): in 3,000 random fragments there were 11,244 witness texts, 7,788 of them from witnesses with more entries. Currently, each of these 7,788 witnesses is in more readings of the same `app`; with the rule, every witness is in a single reading, having exactly its text. The 236 fragments where no witness has more entries were unchanged, and 500 outputs of 500 are valid `tei_all`. The random data had no notes, tags, or authors.
+
+**Decisions**
+
+- **R1** witnesses with different notes: not combined, because a note is free text, and might tell that a variant was corrected (e.g. `a.c.`), so that the two variants never were together in the text.
+- **R2** authors: not combined, because conjectures on different words might be independent proposals, and each of them is right also on its own.
+
+**Breaking**: only for fragments where a witness has more entries with subranges.
