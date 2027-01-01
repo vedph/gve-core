@@ -1,0 +1,175 @@
+{
+  "TextTreeFilters": [
+    {
+      "Keys": "merge",
+      "Id": "it.vedph.text-tree-filter.merge-linear",
+      "Options": {
+        "Features": [ "$seg-out", "$seg2-out", "$del", "$text" ],
+        "ValueFilters": [
+          {
+            "IsRegex": true,
+            "Find": "^([^ ]+).*$",
+            "Replace": "$1"
+          }
+        ]
+      }
+    }
+  ],
+  "TextTreeRenderers": [
+    {
+      "Keys": "version",
+      "Id": "text-tree-renderer.gve-tei"
+    },
+    {
+      "Keys": "version-lines",
+      "Id": "text-tree-renderer.gve-tei",
+      "Options": {
+        "LineElement": "tei:l"
+      }
+    },
+    {
+      "Keys": "app",
+      "Id": "text-tree-renderer.composite.gve-tei-app",
+      "Options": {
+        "InnerKey": "version",
+        "PreferredTag": "$last",
+        "WrapperElement": "tei:p"
+      }
+    },
+    {
+      "Keys": "app-lines",
+      "Id": "text-tree-renderer.composite.gve-tei-app",
+      "Options": {
+        "InnerKey": "version-lines",
+        "PreferredTag": "$last",
+        "WrapperElement": "tei:p"
+      }
+    },
+    {
+      "Keys": "blocks",
+      "Id": "text-tree-renderer.composite.gve-tei-block",
+      "Options": {
+        "InnerKey": "version"
+      }
+    }
+  ],
+  "FeatureMappings": [
+    {
+      "Keys": "hand",
+      "Options": {
+        "Target": "Change",
+        "SourceTypes": [ "hand" ],
+        "FirstOnly": true,
+        "Attribute": "hand",
+        "Value": "#{id}"
+      }
+    },
+    {
+      "Keys": "cause",
+      "Options": {
+        "Target": "Change",
+        "Names": [ "reason" ],
+        "FirstOnly": true,
+        "Attribute": "cause"
+      }
+    },
+    {
+      "Keys": "instant",
+      "Options": {
+        "Target": "Change",
+        "Names": [ "immediate" ],
+        "Values": { "1": "true" },
+        "MappedValuesOnly": true,
+        "Attribute": "instant"
+      }
+    },
+    {
+      "Keys": "stage",
+      "Options": {
+        "Target": "Version",
+        "Names": [ "version" ],
+        "FirstOnly": true,
+        "Attribute": "type"
+      }
+    },
+    {
+      "Keys": "script",
+      "Options": {
+        "Target": "Text",
+        "Names": [ "script" ],
+        "Attribute": "rend"
+      }
+    },
+    {
+      "Keys": "notes",
+      "Options": {
+        "Target": "Operation",
+        "Names": [ "comment", "note" ],
+        "Element": "<note type='{name}'>{value}</note>"
+      }
+    },
+    {
+      "Keys": "visuals",
+      "Options": {
+        "Target": "Operation",
+        "Names": [ "r_*" ],
+        "Wrapper": "<fs type='visual'/>",
+        "Element": "<f name='{name}'><string>{value}</string></f>"
+      }
+    },
+    {
+      "Keys": "others",
+      "Options": {
+        "Target": "Operation",
+        "Names": [ "*", "group", "input-version", "output-version" ],
+        "ExcludedNames": [ "r_*", "comment", "note", "reason", "immediate", "source" ],
+        "Wrapper": "<fs type='operation'/>",
+        "Element": "<f name='{name}'><string>{value}</string></f>"
+      }
+    }
+  ],
+  "DocumentTemplates": [
+    {
+      "Keys": "tei",
+      "Template": [
+        "<TEI xmlns=\"http://www.tei-c.org/ns/1.0\">",
+        "  <teiHeader>",
+        "    <fileDesc>",
+        "      <titleStmt><title>GVE snapshot</title></titleStmt>",
+        "      <publicationStmt><p>Unpublished.</p></publicationStmt>",
+        "      <sourceDesc><p>Generated from a GVE snapshot.</p></sourceDesc>",
+        "    </fileDesc>",
+        "    <profileDesc>",
+        "      <creation><?gve-operations?></creation>",
+        "      <handNotes>",
+        "        <handNote xml:id=\"goethe1\">Goethe 1</handNote>",
+        "        <handNote xml:id=\"riemer1\">Riemer 1</handNote>",
+        "        <handNote xml:id=\"schiller\">Schiller</handNote>",
+        "      </handNotes>",
+        "    </profileDesc>",
+        "  </teiHeader>",
+        "  <text>",
+        "    <body>",
+        "<?gve-versions?>",
+        "    </body>",
+        "  </text>",
+        "</TEI>"
+      ]
+    }
+  ],
+  "Flavors": [
+    {
+      "Keys": "gve",
+      "Options": {
+        "TextTreeFilterKeys": [ "merge" ],
+        "TextTreeRendererKey": "app-lines",
+        "IncludeOperationCode": false,
+        "FeatureMappingKeys": [
+          "hand", "cause", "instant", "stage", "script",
+          "notes", "visuals", "others"
+        ],
+        "DocumentTemplateKey": "tei"
+      }
+    }
+  ]
+}

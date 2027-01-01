@@ -17,15 +17,6 @@ public sealed class LinearMergeTextTreeFilterTest
         // get tree for final version (v7)
         GveTextTreeBuilder builder = new()
         {
-            FeatureNames =
-            [
-                OperationFeature.F_TRACE_SEG_IN,
-                OperationFeature.F_TRACE_SEG2_IN,
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            TraceFeatureFlattening = true,
             IncludeDeleted = false
         };
 
@@ -97,15 +88,6 @@ public sealed class LinearMergeTextTreeFilterTest
         // get tree for final version (v7)
         GveTextTreeBuilder builder = new()
         {
-            FeatureNames =
-            [
-                OperationFeature.F_TRACE_SEG_IN,
-                OperationFeature.F_TRACE_SEG2_IN,
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            TraceFeatureFlattening = true,
             IncludeDeleted = true
         };
 
@@ -145,6 +127,15 @@ public sealed class LinearMergeTextTreeFilterTest
         Assert.NotNull(seg);
         Assert.Equal("a ", seg.Data?.Text);
 
+        // red+space (del)
+        seg = seg.FirstChild;
+        Assert.NotNull(seg);
+        Assert.Equal("red ", seg.Data?.Text);
+        Assert.Equal(seg.Data!.Text, seg.Label);
+        Assert.NotNull(seg.Data?.Features);
+        Assert.Contains(seg.Data.Features,
+            f => f.Name == OperationFeature.F_TRACE_DELETED);
+
         // nice (del)
         seg = seg.FirstChild;
         Assert.NotNull(seg);
@@ -166,14 +157,11 @@ public sealed class LinearMergeTextTreeFilterTest
         Assert.Equal(" ", seg.Data?.Text);
         Assert.Equal(seg.Data!.Text, seg.Label);
 
-        // red+space (del)
+        // is+space
         seg = seg.FirstChild;
         Assert.NotNull(seg);
-        Assert.Equal("red ", seg.Data?.Text);
+        Assert.Equal("is ", seg.Data?.Text);
         Assert.Equal(seg.Data!.Text, seg.Label);
-        Assert.NotNull(seg.Data?.Features);
-        Assert.Contains(seg.Data.Features,
-            f => f.Name == OperationFeature.F_TRACE_DELETED);
 
         // pen (del)
         seg = seg.FirstChild;
@@ -192,12 +180,6 @@ public sealed class LinearMergeTextTreeFilterTest
         Assert.NotNull(seg.Data?.Features);
         Assert.Contains(seg.Data.Features,
             f => f.Name == OperationFeature.F_TRACE_DELETED);
-
-        // is+space
-        seg = seg.FirstChild;
-        Assert.NotNull(seg);
-        Assert.Equal("is ", seg.Data?.Text);
-        Assert.Equal(seg.Data!.Text, seg.Label);
 
         // cat (del)
         seg = seg.FirstChild;

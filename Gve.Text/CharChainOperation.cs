@@ -717,15 +717,12 @@ public abstract partial class CharChainOperation(OperationType type) :
                 FeatureSetPolicy.Single));
         }
 
-        // project sources as features; if any sources existed, remove them
-        // before adding the new ones
-        int i = 0;
+        // project sources as features; given their policy, the first one
+        // replaces any existing sources, and the others are added to it
         foreach (OperationSource vs in Sources)
         {
             sources.Add(new OperationFeature(SOURCE_KEY, vs.ToString(),
-                FeatureSetPolicy.SingleFirst,
-                i == 0));
-            i++;
+                FeatureSetPolicy.SingleFirst));
         }
 
         // update the context's and/or nodes features

@@ -29,6 +29,10 @@
 	</PropertyGroup>
 	
 	<ItemGroup>
+	  <EmbeddedResource Include="Assets\Flavors.json" />
+	</ItemGroup>
+
+	<ItemGroup>
 	  <PackageReference Include="Fusi.Tools.Configuration" />
 	  <PackageReference Include="Proteus.Rendering" />
 	</ItemGroup>

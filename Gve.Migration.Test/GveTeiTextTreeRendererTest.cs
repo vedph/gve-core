@@ -9,7 +9,7 @@ using System.Text;
 
 namespace Gve.Migration.Test;
 
-public sealed class GveSabaTextTreeRendererTest
+public sealed class GveTeiTextTreeRendererTest
 {
     private static TreeNode<ExportedSegment> WrapAndApply(
         TreeNode<ExportedSegment> tree,
@@ -30,15 +30,6 @@ public sealed class GveSabaTextTreeRendererTest
         // get tree for final version
         GveTextTreeBuilder builder = new()
         {
-            FeatureNames =
-            [
-                OperationFeature.F_TRACE_SEG_IN,
-                OperationFeature.F_TRACE_SEG2_IN,
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            TraceFeatureFlattening = true,
             IncludeDeleted = true,
             StagedOnly = true
         };
@@ -67,9 +58,6 @@ public sealed class GveSabaTextTreeRendererTest
             ]
         });
         multi = WrapAndApply(multi, context, mergeFilter);
-
-        // apply a block filter
-        multi = WrapAndApply(multi, context, new BlockLinearTextTreeFilter());
 
         return (multi, new()
         {
@@ -196,12 +184,12 @@ public sealed class GveSabaTextTreeRendererTest
     public void Apply_Pen_Ok()
     {
         // create a composite renderer
-        GveSabaCompositeTextTreeRenderer composite = new()
+        GveTeiAppTextTreeRenderer composite = new()
         {
-            Component = new GveSabaTextTreeRenderer()
+            Component = new GveTeiTextTreeRenderer()
         };
         // configure it with a GVE tree renderer
-        composite.Configure(new GveSabaCompositeTextTreeRendererOptions
+        composite.Configure(new GveTeiAppTextTreeRendererOptions
         {
             PreferredTag = "$last"
         });
@@ -228,12 +216,12 @@ public sealed class GveSabaTextTreeRendererTest
     public void Apply_Hat_Ok()
     {
         // create a composite renderer
-        GveSabaCompositeTextTreeRenderer composite = new()
+        GveTeiAppTextTreeRenderer composite = new()
         {
-            Component = new GveSabaTextTreeRenderer()
+            Component = new GveTeiTextTreeRenderer()
         };
         // configure it with a GVE tree renderer
-        composite.Configure(new GveSabaCompositeTextTreeRendererOptions
+        composite.Configure(new GveTeiAppTextTreeRendererOptions
         {
             PreferredTag = "$last"
         });
@@ -260,12 +248,12 @@ public sealed class GveSabaTextTreeRendererTest
     public void Apply_Limerick_Ok()
     {
         // create a composite renderer
-        GveSabaCompositeTextTreeRenderer composite = new()
+        GveTeiAppTextTreeRenderer composite = new()
         {
-            Component = new GveSabaTextTreeRenderer()
+            Component = new GveTeiTextTreeRenderer()
         };
         // configure it with a GVE tree renderer
-        composite.Configure(new GveSabaCompositeTextTreeRendererOptions
+        composite.Configure(new GveTeiAppTextTreeRendererOptions
         {
             PreferredTag = "$last"
         });
@@ -292,23 +280,16 @@ public sealed class GveSabaTextTreeRendererTest
     public void Apply_Digits_Ok()
     {
         // create a composite renderer
-        GveSabaCompositeTextTreeRenderer composite = new()
+        GveTeiTextTreeRenderer inner = new();
+        inner.Configure(new GveTeiTextTreeRendererOptions
         {
-            Component = new GveSabaTextTreeRenderer()
-        };
+            UseTraceComments = true
+        });
+        GveTeiAppTextTreeRenderer composite = new() { Component = inner };
         // configure it with a GVE tree renderer
-        composite.Configure(new GveSabaCompositeTextTreeRendererOptions
+        composite.Configure(new GveTeiAppTextTreeRendererOptions
         {
-            PreferredTag = "$last",
-            InnerOptions = new GveSabaTextTreeRendererOptions
-            {
-                BlockElements =
-                {
-                    ["default"] = "tei:rdg",
-                    ["preferred"] = "tei:lem"
-                },
-                UseTraceComments = true
-            }
+            PreferredTag = "$last"
         });
         // get the multi-tree
         (TreeNode<ExportedSegment> multi, GveRendererContext context) =
@@ -325,12 +306,12 @@ public sealed class GveSabaTextTreeRendererTest
     public void Apply_Cat_Ok()
     {
         // create a composite renderer
-        GveSabaCompositeTextTreeRenderer composite = new()
+        GveTeiAppTextTreeRenderer composite = new()
         {
-            Component = new GveSabaTextTreeRenderer()
+            Component = new GveTeiTextTreeRenderer()
         };
         // configure it with a GVE tree renderer
-        composite.Configure(new GveSabaCompositeTextTreeRendererOptions
+        composite.Configure(new GveTeiAppTextTreeRendererOptions
         {
             PreferredTag = "$last"
         });

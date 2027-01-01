@@ -1,3 +1,4 @@
+using Gve.Migration;
 using Gve.Text;
 using System.Globalization;
 
@@ -136,8 +137,7 @@ public static class SnapshotRunner
                 Tag = tag,
                 Index = versions.Count,
                 Color = GetColor(versions.Count),
-                StageName = features.FirstOrDefault(
-                    f => f.Name == OperationFeature.F_VERSION)?.Value,
+                StageName = GveTextTreeBuilder.GetStageName(context, tag),
                 Nodes = nodes,
                 NodeIds = ids,
                 Step = step,

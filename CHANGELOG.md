@@ -1,5 +1,49 @@
 ﻿# History
 
+- 2027-01-01: TEI export: added options to the version renderer (`GveTeiTextTreeRenderer`) for explicit links between the elements of the same change. They are off by default, and the output does not change without them:
+  - `JoinChanges`: a `substJoin` for each change represented by more elements (moves, swaps, split changes).
+  - `ListTranspositions`: a `listTranspose` with a `transpose` for each swap.
+  - `ChangeIdPrefix`: the prefix of the IDs added to the linked elements.
+- 2027-01-01: ⚠️ TEI export: the export no longer depends on trace features. The chain still has them, as a description of each step:
+  - the history of a version is rebuilt from the data of steps and the texts of their versions. The marks for deleted and added text (`$del`, `$seg-out`, `$seg2-out`) are set by the tree builder. The generated TEI does not change.
+  - 🐛 snapshots whose operations were executed with `NoTraceFeatures` were exported without their changes, and with no error. Now they are exported like any other.
+  - trace features of the chain are no longer copied into the export tree; so, `FeatureNames` only selects the other features.
+  - removed option `TraceFeatureFlattening` from the tree builder: remove it from your configurations, or you will get an error.
+- 2027-01-01: TEI export: added option `HistoryStart` to the tree builder, to show in each version either all the changes made since the base text (`BaseText`, default), or only those made since the nearest alteration stage it derives from (`PreviousStage`). Feature mappings for versions can also use `previous-version` and `previous-stage`.
+- 2027-01-01: ⚠️ TEI export: alteration stages and lines:
+  - 🐛 a version is an alteration stage only when its own operation has the `version` feature, whether it is global or short-lived or not. Before this, without `^` all the next versions were exported as stages too. This also applies to the stage names in the demo (`GveTextTreeBuilder.GetStageName`).
+  - 🐛 stages without text are exported.
+  - exporting a snapshot where an operation changes its input version in place throws an error, because the history of that version is lost.
+  - 🐛 when lines are elements (`LineElement`), they are those of the version: a deleted line end no longer starts a new line, and is rendered with `lb` in its `del`; and blank lines are kept. This is done by the renderer: the block linear filter is not required, and cannot be used.
+- 2027-01-01: TEI export: features can be selected and mapped to TEI in the configuration of each flavor:
+  - added `GveFeatureMapping` and the `FeatureMappings` section. Each mapping selects features by name, value, or source type, and renders them as an attribute or as an element got from an XML template, in the list of operations, in the elements for changes, in versions, or in the annotated text.
+  - the ready-made flavors include all the features of operations as generic pairs, except for those for visualization (`r_*`).
+  - added options `IncludeOperationCode` (flavor) and `TextElement` (version renderer).
+- 2027-01-01: 🐛 ⚠️ the first source of each operation was not added to the features of its output nodes, so that an operation with a single source added none. Now all of them are added, and replace those of the previous operations.
+- 2027-01-01: ⚠️ TEI flavors: the TEI export is now defined by a JSON configuration, with any number of flavors:
+  - added `GveRenderingFactory`, which builds a pipeline for each flavor in the configuration, and `GveRenderingPipeline`, which goes from a snapshot to the final document, including text filters. Wrong keys, IDs and options are errors.
+  - added ready-made flavors `default`, `default-lines`, and `blocks`.
+  - `GveSabaTextTreeRenderer` was replaced by `GveTeiTextTreeRenderer`, which only renders the content of a version, with configurable names for its elements and attributes, and either line elements or line breaks.
+  - `GveSabaCompositeTextTreeRenderer` was replaced by `GveTeiAppTextTreeRenderer` (versions in an `app`) and `GveTeiBlockTextTreeRenderer` (versions in separate blocks). Derive from `GveTeiCompositeTextTreeRenderer` to add other structures.
+  - added document templates.
+  - `OperationIdPrefix` was moved from the renderer's options to `GveRendererContext`.
+  - `GveTextTreeBuilder` can be configured with `GveTextTreeBuilderOptions`.
+  - demo: the flavor can be chosen in the export tab, and a message tells when there are no staged versions to export.
+- 2027-01-01: ⚠️ TEI export: the output of `GveSabaTextTreeRenderer` and `GveSabaCompositeTextTreeRenderer` is now standard TEI, valid against the `tei_all` schema:
+  - added text is rendered with `add` rather than `ins`, which does not exist in TEI.
+  - `source` is a pointer to the operation (e.g. `#op-70793a80b7`) rather than its text. The prefix can be changed with the new option `OperationIdPrefix`.
+  - added `GveOperationListRenderer` to render the operations in a `listChange` element, for the header of the TEI document.
+  - `lem` always comes before `rdg`, whatever the order of versions.
+  - 🐛 `PreferredTag` can also be a version tag (e.g. `v4`); when it is not set there is no `lem`. Before this, a version tag was ignored, and without this option all the versions were rendered with `lem`.
+  - the demo exports a minimal TEI document including the list of operations.
+- 2027-01-01: 🐛 ⚠️ TEI export (`GveTextTreeBuilder`, `GveSabaTextTreeRenderer`): the history of each version is now got by replaying the operations which led to it, rather than by going backwards to guess where deleted text was. The output might change:
+  - when versions branch, each one only has the changes of its ancestors. Before this, it could also have deletions and additions from other branches, be missing, or throw an error.
+  - deleted text is always next to the text which replaced it, and has a trace feature also for the operation which had added it. Some deleted segments are now in a different position.
+  - when text is moved or swapped, its previous changes stay at its original place.
+  - the renderer pairs deletions and additions by their operation rather than by their position. When changes partially overlap, the most recent one is split into more elements with the same `source`.
+  - with `LineElement`, a swap or replacement across lines has no more an empty `ins`.
+  - annotations are no more rendered as additions.
+- 2027-01-01: added tests for the history and rendition of versions, including random operations.
 - 2027-01-01: faster character chains, with the same results: links are indexed by version tag, so that each operation reads only those of its versions rather than those of all the versions; following a path and copying a version scan these links once rather than once per node or link; and features are cleaned in a single pass.
 - 2027-01-01: 🐛 annotating a range of nodes no more in a version changed in place (e.g. `(v1:v1) 2x2=Y` and then `2x2:`), or a node which never existed, looped forever: looking for the ancestor version having these nodes now always goes back in the steps history.
 - 2027-01-01: 🐛 annotating text no more in the version (e.g. `2x2=XY` and then `2x2:`) copied the links of its ancestors into the new version, so that later operations on adjacent nodes could give wrong texts (e.g. `1+]Q` on `aXYde` gave `abcde` rather than `aQXYde`) or loop forever. Ancestors are now only read to find the annotated nodes, which get their features as before; so, these nodes are no more connected by links in the new version. Also, an annotation which fails because its nodes are not found no longer changes the chain.

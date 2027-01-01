@@ -236,7 +236,27 @@
 
                 case ResultTab.Export:
                     <div class="panel scroll padded" role="tabpanel">
-                        @if (_renderedXml == null)
+                        <div class="actions">
+                            <label class="check">
+                                TEI flavor
+                                <select value="@_flavor" disabled="@_isBusy"
+                                        @onchange="@(e => SetFlavorAsync(e.Value?.ToString()))">
+                                    @foreach (string key in _renderingFactory.GetFlavorKeys())
+                                    {
+                                        <option value="@key">@key</option>
+                                    }
+                                </select>
+                            </label>
+                        </div>
+                        @if (_isExported && string.IsNullOrEmpty(_exportedText))
+                        {
+                            <p>
+                                There are no staged versions to export: add a
+                                feature like <code>*version^:=alpha</code> to
+                                the operations generating them.
+                            </p>
+                        }
+                        else if (!_isExported)
                         {
                             <p>
                                 Click Export to get a sample TEI rendition of

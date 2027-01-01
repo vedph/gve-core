@@ -6,14 +6,12 @@ using Gve.Text;
 using Gve.Text.DTO;
 using Microsoft.AspNetCore.Components;
 using Proteus.Rendering;
-using Proteus.Rendering.Filters;
 using Radzen;
 using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Xml.Linq;
 
 namespace Gve.Demo.Client.Pages;
 
@@ -22,7 +20,7 @@ namespace Gve.Demo.Client.Pages;
 /// data in the resulting chain.
 /// </summary>
 /// <seealso cref="ComponentBase" />
-public partial class Snapshot
+public sealed partial class Snapshot : IDisposable
 {
     private enum ResultTab
     {
@@ -67,6 +65,10 @@ public partial class Snapshot
     private bool _isBusy;
     private string? _error;
 
+    private readonly GveRenderingFactory _renderingFactory =
+        GveRenderingFactory.Create();
+    private string _flavor = GveRenderingFactory.DEFAULT_FLAVOR;
+    private bool _isExported;
     private string? _exportedText;
     private string? _renderedXml;
     private string? _mermaidUrl;
@@ -187,6 +189,7 @@ public partial class Snapshot
         _selectedNodeId = null;
         // the last export no more corresponds to these results
         _exportedText = _renderedXml = _mermaidUrl = null;
+        _isExported = false;
         SetActiveTag(_result.Versions[^1].Tag);
         return true;
     }
@@ -270,86 +273,36 @@ public partial class Snapshot
 
     private Task ExportAsync() => DoBusyAsync(async () =>
     {
-        if (await TryRunAsync()) Export(_result!.Context);
+        if (await TryRunAsync()) await RenderAsync(_result!.Context);
     });
 
-    private void Export(ChainOperationContext<char> context)
+    private async Task RenderAsync(ChainOperationContext<char> context)
     {
-        // create tree builder
-        GveTextTreeBuilder builder = new()
-        {
-            FeatureNames =
-            [
-                OperationFeature.F_TRACE_SEG_IN,
-                OperationFeature.F_TRACE_SEG2_IN,
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            TraceFeatureFlattening = true,
-            IncludeDeleted = true,
-            StagedOnly = true
-        };
+        GveRendition rendition = await _renderingFactory.GetPipeline(_flavor)
+            .RenderAsync(context, [.. _operations]);
 
-        // build version trees
-        TreeNode<ExportedSegment> multi = builder.Build(context, [.. _operations]);
-
-        // configure a linear merge filter to build export segments
-        MergeLinearTextTreeFilter mergeFilter = new();
-        mergeFilter.Configure(new MergeLinearTextTreeFilterOptions
-        {
-            Features =
-            [
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            ValueFilters =
-            [
-                new MergeTextTreeFilterRepOption
-                {
-                    IsRegex = true,
-                    Find = "^([^ ]+).*$",
-                    Replace = "$1",
-                }
-            ]
-        });
-
-        // wrap the filter in a multi-text tree filter and apply it
-        CompositeTextTreeFilter filter = new()
-        {
-            Component = mergeFilter
-        };
-        multi = filter.Apply(multi, context);
-
-        GveRendererContext rendContext = new()
-        {
-            OpContext = context,
-            Operations = [.. _operations]
-        };
-
-        // create tree renderer
-        GveSabaCompositeTextTreeRenderer composite = new()
-        {
-            Component = new GveSabaTextTreeRenderer()
-        };
-        composite.Configure(new GveSabaCompositeTextTreeRendererOptions
-        {
-            PreferredTag = "$last"
-        });
-
-        // render the tree
-        XElement? result = composite.Render(multi, rendContext);
-        _exportedText = result?.ToString();
+        _exportedText = rendition.Text;
         // https://github.com/Guyiming/Highlight.Blazor
         _renderedXml = WebUtility.HtmlEncode(_exportedText);
 
         // build a mermaid diagram
-        string mermaid = MermaidHelper.TreeToMermaid(multi, yx: true,
+        string mermaid = MermaidHelper.TreeToMermaid(rendition.Tree, yx: true,
             defaultLabel: "");
         _mermaidUrl = MermaidHelper.BuildMermaidLiveUrl(mermaid);
+        _isExported = true;
         _tab = ResultTab.Export;
     }
+
+    private Task SetFlavorAsync(string? flavor)
+    {
+        _flavor = flavor ?? GveRenderingFactory.DEFAULT_FLAVOR;
+        return _isExported ? ExportAsync() : Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Releases the resources used by this page.
+    /// </summary>
+    public void Dispose() => _renderingFactory.Dispose();
 
     private Task CopyExportAsync() => DoBusyAsync(async () =>
     {

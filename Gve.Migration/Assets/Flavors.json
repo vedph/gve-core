@@ -1,0 +1,120 @@
+{
+  "TextTreeFilters": [
+    {
+      "Keys": "merge",
+      "Id": "it.vedph.text-tree-filter.merge-linear",
+      "Options": {
+        "Features": [ "$seg-out", "$seg2-out", "$del", "$text" ],
+        "ValueFilters": [
+          {
+            "IsRegex": true,
+            "Find": "^([^ ]+).*$",
+            "Replace": "$1"
+          }
+        ]
+      }
+    }
+  ],
+  "TextTreeRenderers": [
+    {
+      "Keys": "version",
+      "Id": "text-tree-renderer.gve-tei"
+    },
+    {
+      "Keys": "version-lines",
+      "Id": "text-tree-renderer.gve-tei",
+      "Options": {
+        "LineElement": "tei:l"
+      }
+    },
+    {
+      "Keys": "app",
+      "Id": "text-tree-renderer.composite.gve-tei-app",
+      "Options": {
+        "InnerKey": "version",
+        "PreferredTag": "$last",
+        "WrapperElement": "tei:p"
+      }
+    },
+    {
+      "Keys": "app-lines",
+      "Id": "text-tree-renderer.composite.gve-tei-app",
+      "Options": {
+        "InnerKey": "version-lines",
+        "PreferredTag": "$last",
+        "WrapperElement": "tei:p"
+      }
+    },
+    {
+      "Keys": "blocks",
+      "Id": "text-tree-renderer.composite.gve-tei-block",
+      "Options": {
+        "InnerKey": "version"
+      }
+    }
+  ],
+  "FeatureMappings": [
+    {
+      "Keys": "operation-features",
+      "Options": {
+        "Target": "Operation",
+        "ExcludedNames": [ "r_*" ],
+        "Wrapper": "<fs/>",
+        "Element": "<f name='{name}'><string>{value}</string></f>"
+      }
+    }
+  ],
+  "DocumentTemplates": [
+    {
+      "Keys": "tei",
+      "Template": [
+        "<TEI xmlns=\"http://www.tei-c.org/ns/1.0\">",
+        "  <teiHeader>",
+        "    <fileDesc>",
+        "      <titleStmt><title>GVE snapshot</title></titleStmt>",
+        "      <publicationStmt><p>Unpublished.</p></publicationStmt>",
+        "      <sourceDesc><p>Generated from a GVE snapshot.</p></sourceDesc>",
+        "    </fileDesc>",
+        "    <profileDesc>",
+        "      <creation><?gve-operations?></creation>",
+        "    </profileDesc>",
+        "  </teiHeader>",
+        "  <text>",
+        "    <body>",
+        "<?gve-versions?>",
+        "    </body>",
+        "  </text>",
+        "</TEI>"
+      ]
+    }
+  ],
+  "Flavors": [
+    {
+      "Keys": "default",
+      "Options": {
+        "TextTreeFilterKeys": [ "merge" ],
+        "TextTreeRendererKey": "app",
+        "FeatureMappingKeys": [ "operation-features" ],
+        "DocumentTemplateKey": "tei"
+      }
+    },
+    {
+      "Keys": "default-lines",
+      "Options": {
+        "TextTreeFilterKeys": [ "merge" ],
+        "TextTreeRendererKey": "app-lines",
+        "FeatureMappingKeys": [ "operation-features" ],
+        "DocumentTemplateKey": "tei"
+      }
+    },
+    {
+      "Keys": "blocks",
+      "Options": {
+        "TextTreeFilterKeys": [ "merge" ],
+        "TextTreeRendererKey": "blocks",
+        "FeatureMappingKeys": [ "operation-features" ],
+        "DocumentTemplateKey": "tei"
+      }
+    }
+  ]
+}

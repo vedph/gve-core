@@ -81,15 +81,6 @@ public sealed class GveTextTreeBuilderTest
         // get tree for final version (v7)
         GveTextTreeBuilder builder = new()
         {
-            FeatureNames =
-            [
-                OperationFeature.F_TRACE_SEG_IN,
-                OperationFeature.F_TRACE_SEG2_IN,
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            TraceFeatureFlattening = true,
             IncludeDeleted = false
         };
 
@@ -156,15 +147,6 @@ public sealed class GveTextTreeBuilderTest
         // get tree for final version (v7)
         GveTextTreeBuilder builder = new()
         {
-            FeatureNames =
-            [
-                OperationFeature.F_TRACE_SEG_IN,
-                OperationFeature.F_TRACE_SEG2_IN,
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            TraceFeatureFlattening = true,
             IncludeDeleted = true
         };
 
@@ -200,26 +182,26 @@ public sealed class GveTextTreeBuilderTest
         text = GveTextTreeBuilder.GetTreeText(tree, true);
         Assert.Equal("a {red }{pen}{hat}cat", text);
 
-        // v4 tree (ins): a nice {red }{pen}{hat}cat
+        // v4 tree (ins): a {red }nice {pen}{hat}cat
         tree = multi.Children.FirstOrDefault(
             n => n.Data?.HasFeature(CompositeTextTreeFilter.F_SUBTREE_ID, "v4") == true);
         Assert.NotNull(tree);
         text = GveTextTreeBuilder.GetTreeText(tree, true);
-        Assert.Equal("a nice {red }{pen}{hat}cat", text);
+        Assert.Equal("a {red }nice {pen}{hat}cat", text);
 
-        // v5 tree (swp): a {nice}cat {red }{pen}{hat}{cat}nice
+        // v5 tree (swp): a {red }{nice}cat {pen}{hat}{cat}nice
         tree = multi.Children.FirstOrDefault(
             n => n.Data?.HasFeature(CompositeTextTreeFilter.F_SUBTREE_ID, "v5") == true);
         Assert.NotNull(tree);
         text = GveTextTreeBuilder.GetTreeText(tree, true);
-        Assert.Equal("a {nice}cat {red }{pen}{hat}{cat}nice", text);
+        Assert.Equal("a {red }{nice}cat {pen}{hat}{cat}nice", text);
 
-        // v6 tree: (ins) a {nice}{red }{pen}{hat}cat is {cat}nice
+        // v6 tree: (ins) a {red }{nice}cat is {pen}{hat}{cat}nice
         tree = multi.Children.FirstOrDefault(
             n => n.Data?.HasFeature(CompositeTextTreeFilter.F_SUBTREE_ID, "v6") == true);
         Assert.NotNull(tree);
         text = GveTextTreeBuilder.GetTreeText(tree, true);
-        Assert.Equal("a {nice}cat {red }{pen}{hat}is {cat}nice", text);
+        Assert.Equal("a {red }{nice}cat is {pen}{hat}{cat}nice", text);
     }
 
     internal static (
@@ -281,15 +263,6 @@ public sealed class GveTextTreeBuilderTest
         // get tree for final version (v7)
         GveTextTreeBuilder builder = new()
         {
-            FeatureNames =
-            [
-                OperationFeature.F_TRACE_SEG_IN,
-                OperationFeature.F_TRACE_SEG2_IN,
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            TraceFeatureFlattening = true,
             IncludeDeleted = true,
             StagedOnly = true
         };
@@ -352,15 +325,6 @@ public sealed class GveTextTreeBuilderTest
         // get tree for final version (v7)
         GveTextTreeBuilder builder = new()
         {
-            FeatureNames =
-            [
-                OperationFeature.F_TRACE_SEG_IN,
-                OperationFeature.F_TRACE_SEG2_IN,
-                OperationFeature.F_TRACE_SEG_OUT,
-                OperationFeature.F_TRACE_SEG2_OUT,
-                OperationFeature.F_TRACE_DELETED
-            ],
-            TraceFeatureFlattening = true,
             IncludeDeleted = true
         };
 
