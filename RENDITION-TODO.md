@@ -114,14 +114,13 @@ Decisions:
 - [ ] **C23 `app-parallel` filter**: version tags leak between branches, and entries spanning more segments are repeated. No effect on the builtin TEI output.
 - [x] **C20 subrange**: an entry with a `Subrange` has its full reading in the three TEI outputs.
 - [x] **C28 more subranges per witness** (decided on 2027-01-01): when a witness has variants for different words in entries of the same fragment, they are combined in a single reading. See the design at the end of this document.
-- [ ] **C30 tag and omission**: when an entry has a tag, its `type` is the tag only, and the type for omissions (`ZeroVariantType`) is lost. They cannot be both in `type`, which in TEI is a single word.
+- [x] **C30 tag and omission** (decided on 2027-01-01): the type for omissions (`ZeroVariantType`) is always the `type`, and the tag, if any, becomes the `subtype`. In TEI `type` is a single word.
 - [ ] **C29** `GroupId` of apparatus entries is not rendered.
 - [ ] **C18 single document**: option for text and layers in the same TEI document, if required.
 - [ ] **C13 preview scripts**: XSLT scripts written for the older JSON to XML conversion may need an update.
 
 ## Suggested Order
 
-1. C30: type of tagged omissions (proposed next)
 1. C12: configuration (composite components, duplicated classes and providers), then C13
 2. G17, when a real example of another structure is available
 3. the others
