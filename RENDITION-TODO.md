@@ -100,6 +100,9 @@ Decisions:
 - [x] **C11 `ZeroVariantType`** was also added to `lem`.
 - [x] **C24 layers selection** (decided on 2027-01-01, from C12): option `LayerKeys` of composers, by role ID or type and role ID.
 - [x] **C25 export context** (decided on 2027-01-01): the `render` command of the CLI tool passes the repository and a logger to the composer, so that filters requiring the database have effect in exports, and warnings are shown.
+- [x] **Test on real data** (2027-01-01): export of `cadmus-sidon` (109 items, 280 apparatus entries) in the 3 TEI outputs and plain text: all valid, and equal to the data.
+- [x] **C26 sentence split filter**: after the first parenthesis it never left the "black" section, so that the next sentences, even in the next items, were not split. A stop right after the parenthesis was ignored, too. Found in the test on real data.
+- [x] **C27 Sidonius sample**: `samples/tei-simple.md` shows the current output, generated from `cadmus-sidon`.
 - [ ] **C12 design**: composite filters and renderers are not configurable from JSON; duplicated classes and providers; apparatus helper limited to token layers.
 - [x] **C14 merging features without value**: `ExportedSegment.MergeSegments` (`Proteus.Rendering`) threw when a feature had a null value. GVE still uses empty values, which is harmless. Also, merging no more changes the source tree.
 - [x] **C15 order of text filters**: they are now applied in the order of `FilterKeys` (before, in that of `TextFilters`).
