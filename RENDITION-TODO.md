@@ -119,11 +119,12 @@ Decisions:
 - [x] **C30 tag and omission** (decided on 2027-01-01): the type for omissions (`ZeroVariantType`) is always the `type`, and the tag, if any, becomes the `subtype`. In TEI `type` is a single word.
 - [ ] **C29** `GroupId` of apparatus entries is not rendered.
 - [ ] **C18 single document**: option for text and layers in the same TEI document, if required.
-- [ ] **C13 preview scripts**: XSLT scripts written for the older JSON to XML conversion may need an update.
+- [x] **C13 preview scripts**: the apparatus and comment scripts of the API profile (Cadmus and `CadmusGveApi`) were out of date, so that variants, witnesses, and links were not shown. They are now tested with the true models. The docs explain how to update a script.
+- [ ] **C33 preview scripts in other projects**: each API project has its own copy of the old scripts, to be replaced with those of the Cadmus API. Some of these (e.g. Tgr, Pura, Epigraphy) also use the old section names and key separator, so they need the whole new profile. The scripts in the `cadmus-previews` repository are old, too.
 
 ## Suggested Order
 
-1. C13: preview scripts
+1. C33: preview scripts in other projects
 2. G17, when a real example of another structure is available
 3. the others
 
