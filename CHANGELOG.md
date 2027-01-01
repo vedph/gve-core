@@ -1,5 +1,7 @@
 ﻿# History
 
+## 8.0.0
+
 - 2027-01-01: 🐛 `CadmusGveApi`: updated the preview scripts (`wwwroot/preview-profile.json`) from the Cadmus API. The apparatus preview showed only the lemma, and the comment preview did not show links.
 - 2027-01-01: TEI export: added options to the version renderer (`GveTeiTextTreeRenderer`) for explicit links between the elements of the same change. They are off by default, and the output does not change without them:
   - `JoinChanges`: a `substJoin` for each change represented by more elements (moves, swaps, split changes).

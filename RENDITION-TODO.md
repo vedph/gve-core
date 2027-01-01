@@ -125,7 +125,7 @@ Decisions:
 
 ## Suggested Order
 
-1. review and merge the `tei-rendition` branches, publish Cadmus and then GVE, and update all the Cadmus projects except those under `Old` (Gisarc and Ingra also need the new preview profile)
+1. release: the `tei-rendition` branches are merged, and the versions are set (Cadmus 19.0.0, GVE 8.0.0). Left: check the previews in the editor and the export of a project with comments, groups, or poetry; publish Cadmus; update `Proteus.Rendering` in GVE, test, and publish it; then update all the Cadmus projects except those under `Old` (Gisarc and Ingra also need the new preview profile)
 2. G17, when a real example of another structure is available
 3. the others
 
