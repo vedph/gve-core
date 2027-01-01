@@ -1,0 +1,326 @@
+.chain-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+}
+
+.toolbar, .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    padding: 6px 10px;
+    font-size: 0.8125rem;
+    color: #43505f;
+}
+
+    .toolbar label {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0;
+    }
+
+    .toolbar .group {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+    }
+
+    .toolbar button {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 30px;
+        padding: 0 6px;
+        border: 1px solid transparent;
+        border-radius: 5px;
+        background: none;
+        color: inherit;
+    }
+
+        .toolbar button:hover:not(:disabled) {
+            background-color: #e9eef4;
+        }
+
+        .toolbar button:disabled {
+            opacity: 0.4;
+        }
+
+    .toolbar select {
+        height: 28px;
+        border: 1px solid #c8d0d9;
+        border-radius: 5px;
+        background-color: #fff;
+        color: inherit;
+    }
+
+    .toolbar ::deep .rzi {
+        font-size: 19px;
+    }
+
+    .toolbar ::deep .shown-tags {
+        width: 11rem;
+        height: 30px;
+        min-height: 30px;
+        padding-block: 0;
+        font-size: inherit;
+        line-height: 28px;
+    }
+
+        .toolbar ::deep .shown-tags .rz-dropdown-label {
+            padding-block: 0;
+            line-height: 28px;
+        }
+
+.zoom {
+    min-width: 3.2em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.counts, .hint {
+    margin-left: auto;
+    color: #5f6c7b;
+}
+
+svg {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    background-color: #fbfcfd;
+    border-block: 1px solid #dde3ea;
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+
+    svg:focus {
+        outline: none;
+    }
+
+    svg:focus-visible {
+        outline: 2px solid #2b6cb0;
+        outline-offset: -2px;
+    }
+
+    svg.dragging {
+        cursor: grabbing;
+    }
+
+.edge {
+    --c: #94a1b0;
+}
+
+    .edge path {
+        fill: none;
+    }
+
+    .edge .hit {
+        stroke: transparent;
+        stroke-width: 12;
+    }
+
+    .edge .line {
+        stroke: var(--c);
+        stroke-width: 1.6;
+        pointer-events: none;
+    }
+
+    .edge text {
+        fill: var(--c);
+        font-size: 10px;
+        font-weight: 600;
+        text-anchor: middle;
+        dominant-baseline: middle;
+        paint-order: stroke;
+        stroke: #fbfcfd;
+        stroke-width: 4px;
+        pointer-events: none;
+    }
+
+    .edge.off {
+        opacity: 0.4;
+    }
+
+        /* only the links of the selected version are labelled, unless hovered */
+        .edge.off:not(:hover):not([data-hover]) text {
+            display: none;
+        }
+
+    .edge.on .line {
+        stroke-width: 2;
+    }
+
+    .edge.is-new .line {
+        stroke-width: 3.5;
+    }
+
+    .edge.off-path .line {
+        stroke-dasharray: 3 4;
+    }
+
+    .edge:hover, .edge[data-hover] {
+        opacity: 1;
+    }
+
+        .edge:hover .line, .edge[data-hover] .line {
+            stroke-width: 4;
+        }
+
+.no-labels .edge text {
+    display: none;
+}
+
+.unit {
+    cursor: pointer;
+}
+
+    .unit > rect {
+        fill: #fff;
+        stroke: #8a97a6;
+        stroke-width: 1.2;
+    }
+
+    .unit:hover > rect {
+        stroke-width: 2.4;
+    }
+
+    .unit text {
+        text-anchor: middle;
+    }
+
+    .unit .char {
+        fill: #1c2733;
+        font-family: Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace;
+        font-size: 16px;
+    }
+
+    .unit .space {
+        fill: #8a97a6;
+    }
+
+    .unit .code {
+        font-size: 7px;
+    }
+
+    .unit .ids {
+        fill: #5f6c7b;
+        font-size: 9px;
+        pointer-events: none;
+    }
+
+    .unit.in > rect {
+        fill: color-mix(in srgb, var(--active) 12%, #fff);
+        stroke: var(--active);
+    }
+
+    .unit.in.is-new > rect {
+        fill: var(--active);
+    }
+
+    .unit.in.is-new .char, .unit.in.is-new .ids {
+        fill: #fff;
+    }
+
+    .unit.out {
+        opacity: 0.5;
+    }
+
+    .unit.gone > rect {
+        fill: #fdecea;
+        stroke: #b3261e;
+        stroke-dasharray: 4 3;
+    }
+
+    .unit.gone .char {
+        fill: #b3261e;
+        text-decoration: line-through;
+    }
+
+    .unit.selected {
+        opacity: 1;
+    }
+
+        .unit.selected > rect {
+            stroke: #1c2733;
+            stroke-width: 2.6;
+        }
+
+    .unit .picked {
+        fill: #ffd54a;
+        pointer-events: none;
+    }
+
+    .unit.in.is-new .char.chosen {
+        fill: #1c2733;
+    }
+
+    .unit .featured {
+        stroke: #e08600;
+        stroke-width: 2;
+        pointer-events: none;
+    }
+
+    .unit.terminal {
+        cursor: grab;
+    }
+
+        .unit.terminal > rect {
+            fill: #43505f;
+            stroke: none;
+        }
+
+        .unit.terminal .mark {
+            fill: #fff;
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+.legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.legend i {
+    display: inline-block;
+}
+
+.box {
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--active);
+    border-radius: 3px;
+}
+
+    .box.in {
+        background-color: color-mix(in srgb, var(--active) 12%, #fff);
+    }
+
+    .box.new {
+        background-color: var(--active);
+    }
+
+    .box.gone {
+        border: 1px dashed #b3261e;
+        background-color: #fdecea;
+    }
+
+    .box.out {
+        border-color: #c5ccd4;
+    }
+
+.bar {
+    width: 14px;
+    height: 2px;
+    background-color: #e08600;
+}
+
+.link {
+    width: 18px;
+    height: 2px;
+    background-color: #94a1b0;
+}

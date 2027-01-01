@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace Gve.Text.Test;
@@ -297,5 +298,38 @@ public sealed class CharChainDeleteOperationTest
         Assert.Equal("v0", context.Steps[0].InputTag);
         Assert.Equal("v1", context.Steps[0].OutputTag);
         Assert.Same(op, context.Steps[0].Operation);
+    }
+
+    [Theory]
+    [InlineData("(v0:v0) 2x2- [reason=x]", "ade", 2, 3)]
+    [InlineData("(v0:v0) @1x2- [reason=x]", "ade", 2, 3)]
+    [InlineData("(v0:v0) 1x2- [reason=x]", "cde", 1, 2)]
+    [InlineData("(v0:v0) 4x2- [reason=x]", "abc", 4, 5)]
+    [InlineData("(v0:v0) 1x5- [reason=x]", "", 1, 5)]
+    [InlineData("(v0:v0) 3- [reason=x]", "abde", 3, 3)]
+    [InlineData("(v0:v0) @2- [reason=x]", "abde", 3, 3)]
+    [InlineData("(v0:v0) @4- [reason=x]", "abcd", 5, 5)]
+    public void Execute_InPlace_DeletesAndTagsDeletedNodes(
+        string operation, string expected, int firstId, int lastId)
+    {
+        ChainOperationContext<char> context = TestHelper.GetContext("abcde");
+
+        CharChainOperation.ParseLines(operation)[0].Execute(context);
+
+        Assert.Equal(expected, TestHelper.GetVersionString(
+            context.Chain.GetTagNodes("v0")));
+        ChainOperationContextStep step = Assert.Single(context.Steps);
+        Assert.Equal(expected, step.Result);
+        Assert.Equal("v0", context.LastTag);
+
+        // only deleted nodes have the operation's features
+        for (int id = 1; id <= 5; id++)
+        {
+            bool deleted = id >= firstId && id <= lastId;
+            IList<Feature> features = context.GetNodeFeatures(id, "v0");
+            Assert.Equal(deleted, features.Any(f => f.Name == "reason"));
+            Assert.Equal(deleted, features.Any(
+                f => f.Name == OperationMetadata.DEL_KEY));
+        }
     }
 }

@@ -1,0 +1,53 @@
+.chars {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+
+button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 28px;
+    padding: 1px 3px;
+    border: 1px solid #d5dce4;
+    border-radius: 4px;
+    background-color: #fff;
+    color: #1c2733;
+    line-height: 1.15;
+}
+
+    button:hover:not(:disabled) {
+        border-color: #2b6cb0;
+    }
+
+    button.selected {
+        border-color: #1c2733;
+        background-color: #ffd54a;
+    }
+
+.label {
+    font-family: Consolas, "Cascadia Mono", Menlo, "DejaVu Sans Mono", monospace;
+    font-size: 1.0625rem;
+}
+
+    .label.code {
+        font-size: 0.625rem;
+        line-height: 1.22rem;
+    }
+
+.id {
+    font-size: 0.6875rem;
+    color: #2b5c94;
+    font-variant-numeric: tabular-nums;
+}
+
+.deleted button {
+    border-color: #f0b8b3;
+    background-color: #fdecea;
+}
+
+.deleted .label {
+    color: #a11a12;
+    text-decoration: line-through;
+}

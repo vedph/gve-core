@@ -1,5 +1,39 @@
 ﻿# History
 
+- 2027-01-01: faster character chains, with the same results: links are indexed by version tag, so that each operation reads only those of its versions rather than those of all the versions; following a path and copying a version scan these links once rather than once per node or link; and features are cleaned in a single pass.
+- 2027-01-01: 🐛 annotating a range of nodes no more in a version changed in place (e.g. `(v1:v1) 2x2=Y` and then `2x2:`), or a node which never existed, looped forever: looking for the ancestor version having these nodes now always goes back in the steps history.
+- 2027-01-01: 🐛 annotating text no more in the version (e.g. `2x2=XY` and then `2x2:`) copied the links of its ancestors into the new version, so that later operations on adjacent nodes could give wrong texts (e.g. `1+]Q` on `aXYde` gave `abcde` rather than `aQXYde`) or loop forever. Ancestors are now only read to find the annotated nodes, which get their features as before; so, these nodes are no more connected by links in the new version. Also, an annotation which fails because its nodes are not found no longer changes the chain.
+- 2027-01-01: 🐛 deleting a range in place (e.g. `(v0:v0) 2x2-`) threw an error after having changed the chain; and deleting a single node in place by its index (e.g. `(v0:v0) @2-`) either added the operation's features to the node following it, or threw when it was the last one.
+- 2027-01-01: 🐛 ⚠️ an operation which cannot be executed now always throws an `InvalidOperationException` and changes nothing (neither chain, features, nor steps). Before this, the following operations were silently accepted, and their output version was missing or wrong, so that the text was lost for all the next operations:
+  - operations (except annotations) on a node no more in the input version, e.g. `2-` and then `2=X`.
+  - moving a text inside itself (e.g. `2x3>]3`), and swapping a text with itself or with an overlapping one (e.g. `1x3<>2x3`).
+  - using an input version which does not exist, or an output version which already exists but is empty.
+- 2027-01-01: 🐛 other fixes in operations:
+  - deleting the only node left in a version threw an error after having changed the features; it now gives an empty version, as when deleting a range.
+  - after a version became empty, its tag could be assigned to another version.
+  - additions and replacements in a version changed in place more than once added their features also to the nodes added there by the previous operations.
+  - swapping in place by index (e.g. `(v0:v0) @0x2<>@3`) added features to the wrong nodes.
+  - the left and right anchor trace features of a deletion were lost when their node already had other features.
+  - when a version tag was the prefix of another one followed by `_` (e.g. `a` and `a_b`), their features were mixed, and `GetTagNodeFeatures` threw an error (also fixed in `GveTextTreeBuilder`).
+  - a version tag ending with a very big number (e.g. `x99999999999`) made all the next operations fail.
+- 2027-01-01: 🐛 `Chain<T>` fixes: `DeleteRange`, `SwapRanges`, `MoveRangeBefore` and `MoveRangeAfter` return false for invalid or overlapping ranges rather than corrupting the version; appending to an empty version works; an empty range can be inserted, and `Reset` accepts no nodes; the IDs of nodes added with their own ID are not assigned to other nodes.
+- 2027-01-01: added tests comparing random sequences of valid and invalid operations with an independent model.
+- 2027-01-01: demo app:
+  - **layout**: the snapshot page now fills the window, with input at the left (can be hidden) and results in tabs at the right, each scrolling on its own; they are stacked on narrow screens. The list of characters has a maximum height. The sidebar and footer were replaced by a compact header.
+  - **versions bar**: the version selected there is used by all the tabs, by the list of characters and by the diagram. Each version has its color, its staged name if any, and the operation generating it.
+  - **diagram**: rewritten as SVG with a layout designed for chains: the base text flows in rows, and added nodes are stacked above the place where they are inserted. Links between the same nodes are drawn once with the tags of their versions, and nodes always connected in the same way are merged into a single box (optional). Selecting a version colorizes its nodes and links, and marks those it added or removed. Zoom (wheel, pinch, buttons, keys), pan and drag happen in the browser; a button shows the changes of the selected version, and clicking a node shows its versions, links, operations and features.
+  - **diff** in texts and steps: added text is green, removed text is red and struck through. The comparison (with the previous version, the operation's input, or the base text) is based on nodes rather than characters, so that moved nodes are marked too. Annotated text is underlined.
+  - **more data**: new features tab (with filter) and structure tab (versions statistics and nodes list, replacing the pie chart); operations also show their target, features and sources.
+  - run also parses operations, and it does not block the UI; picking a preset runs it. A message tells when the results no more reflect the input.
+  - removed the `Z.Blazor.Diagrams` dependency: it has no layout of its own and renders each node and link as a component via server roundtrips.
+  - 🐛 fixes:
+    - run used the operations parsed last, ignoring later changes in their text; clearing the text did not clear the operations.
+    - after an error, results could mix data from different runs, and the last export was still shown after running again.
+    - characters deleted by a replacement were not listed among the deleted ones, and the list was not updated when changing the base text.
+    - once exported, exporting again did not open the export tab.
+    - the version selected in features was lost at each refresh, and tags including `_` threw an error.
+    - the steps of operations changing a version in place are now compared using the text at that step.
+    - preset `digits` failed, because its swap relied on the old behavior where the target inherited the index mode of the source (`@8x8<>17x10`, now `@8x8<>@17x10`).
 - 2026-12-29: updated packages.
 - 2026-12-23: updated packages.
 

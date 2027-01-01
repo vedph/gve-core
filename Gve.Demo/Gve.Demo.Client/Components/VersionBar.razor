@@ -1,0 +1,79 @@
+@using Gve.Demo.Client.Services
+
+@if (Result != null)
+{
+    <div class="version-bar">
+        <div class="chips" role="group" aria-label="versions">
+            <button type="button" class="nav" title="previous version"
+                    disabled="@(Index < 1)" @onclick="@(() => GoAsync(-1))">
+                <RadzenIcon Icon="chevron_left" />
+            </button>
+            <button type="button" class="nav" title="next version"
+                    disabled="@(Index >= Result.Versions.Count - 1)"
+                    @onclick="@(() => GoAsync(1))">
+                <RadzenIcon Icon="chevron_right" />
+            </button>
+            @foreach (SnapshotVersion v in Result.Versions)
+            {
+                <button type="button" @key="v.Tag" class="chip"
+                        style="@($"--c: {v.Color}")"
+                        aria-pressed="@(v.Tag == ActiveTag ? "true" : "false")"
+                        title="@(v.Step?.Operation.ToString() ?? "base text")"
+                        @onclick="@(() => SelectAsync(v.Tag))">
+                    @v.Tag
+                    @if (v.StageName != null)
+                    {
+                        <em>@v.StageName</em>
+                    }
+                </button>
+            }
+        </div>
+        <div class="info">
+            @if (Active?.Step is SnapshotStep s)
+            {
+                <b>@s.Type</b>
+                <span>@s.InputTag → @s.OutputTag</span>
+                <code title="@s.Operation">@s.Operation</code>
+            }
+            else if (Active != null)
+            {
+                <b>Base text</b>
+            }
+            else
+            {
+                <span>Select a version to highlight it everywhere.</span>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>
+    /// Gets or sets the result with the versions to select from.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public SnapshotResult? Result { get; set; }
+
+    /// <summary>
+    /// Gets or sets the tag of the selected version, if any.
+    /// </summary>
+    [Parameter]
+    public string? ActiveTag { get; set; }
+
+    /// <summary>
+    /// Occurs when the selected version has changed.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> ActiveTagChanged { get; set; }
+
+    private SnapshotVersion? Active => Result?.GetVersion(ActiveTag);
+
+    private int Index => Active?.Index ?? -1;
+
+    private Task GoAsync(int delta) =>
+        ActiveTagChanged.InvokeAsync(Result!.Versions[Index + delta].Tag);
+
+    // selecting the same version again removes the selection
+    private Task SelectAsync(string tag) =>
+        ActiveTagChanged.InvokeAsync(tag == ActiveTag ? null : tag);
+}

@@ -72,19 +72,18 @@ public class ChainOperationContextFeats
 
         if (node)
         {
-            foreach (List<OperationFeature> nodeFeats in NodeFeatures.Values)
+            // also remove all the entries having no features
+            List<string> emptyKeys = [];
+            foreach ((string key, List<OperationFeature> nodeFeats)
+                in NodeFeatures)
             {
                 for (int i = nodeFeats.Count - 1; i >= 0; i--)
                 {
                     if (testFunc(nodeFeats[i])) nodeFeats.RemoveAt(i);
                 }
+                if (nodeFeats.Count == 0) emptyKeys.Add(key);
             }
-
-            // remove all the entries in NodeFeatures having empty values
-            foreach (string key in NodeFeatures.Keys.ToList())
-            {
-                if (NodeFeatures[key].Count == 0) NodeFeatures.Remove(key);
-            }
+            foreach (string key in emptyKeys) NodeFeatures.Remove(key);
         }
     }
 
@@ -106,7 +105,7 @@ public class ChainOperationContextFeats
         ArgumentNullException.ThrowIfNull(targetTag);
 
         foreach (string key in NodeFeatures.Keys
-            .Where(k => k.StartsWith($"{sourceTag}_")).ToList())
+            .Where(k => IsKeyOfTag(k, sourceTag)).ToList())
         {
             string newKey = $"{targetTag}_{key[(sourceTag.Length + 1)..]}";
             if (includeShortLived && includeTrace)
@@ -120,6 +119,23 @@ public class ChainOperationContextFeats
                                 (!f.IsTraceFeature() || includeTrace))];
             }
         }
+    }
+
+    /// <summary>
+    /// Determines whether the specified key of <see cref="NodeFeatures"/>
+    /// (<c>TAG_NODEID</c>) belongs to the specified version. The tag might
+    /// include <c>_</c> too, so that checking the prefix is not enough.
+    /// </summary>
+    /// <param name="key">The key.</param>
+    /// <param name="tag">The version tag.</param>
+    /// <returns>True if the key belongs to the version.</returns>
+    protected static bool IsKeyOfTag(string key, string tag)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(tag);
+
+        return key.LastIndexOf('_') == tag.Length &&
+            key.StartsWith(tag, StringComparison.Ordinal);
     }
 
     private List<OperationFeature> EnsureNodeFeaturesFor<T>(string tag,
@@ -248,7 +264,7 @@ public class ChainOperationContextFeats
 
         string prefix = $"{tag}_";
         Dictionary<int, IList<Feature>> result = [];
-        foreach(string key in NodeFeatures.Keys.Where(k => k.StartsWith(prefix)))
+        foreach(string key in NodeFeatures.Keys.Where(k => IsKeyOfTag(k, tag)))
         {
             int id = int.Parse(key.AsSpan(prefix.Length));
             result[id] = [..NodeFeatures[key].Cast<Feature>()];

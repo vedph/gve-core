@@ -1,13 +1,13 @@
-﻿<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-    @foreach (var c in Chars)
+﻿<div class="chars @(Deleted ? "deleted" : "")">
+    @foreach (CharModel c in Chars)
     {
-        <div style="@($"flex: 0 0 auto;border: 1px solid silver;border-radius:6px;padding:8px;background-color:{BackgroundColor}")">
-            <div style="font-size:1.5rem">@c.Label</div>
-            @if (!NoIndex)
-            {
-                <div style="color:silver;text-align:center">@c.Index</div>
-            }
-            <div style="color:royalblue;text-align:center">@c.Id</div>
-        </div>
+        <button type="button" @key="c.Id"
+                class="@(c.Id == SelectedId ? "selected" : "")"
+                disabled="@(!CharSelected.HasDelegate)"
+                title="@GetTitle(c)"
+                @onclick="@(() => CharSelected.InvokeAsync(c))">
+            <span class="@(c.Label.Length > 1 ? "label code" : "label")">@c.Label</span>
+            <span class="id">@c.Id</span>
+        </button>
     }
 </div>

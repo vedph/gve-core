@@ -2,276 +2,329 @@
 @rendermode InteractiveServer
 @inject NotificationService NotificationService
 @inject IClipboardService ClipboardService
+@using Gve.Demo.Client.Services
 @using Gve.Text
 @using bClipboard
 
-<style>
-    .multiline-text {
-        /* Override the default Radzen DataGrid cell styles */
-        white-space: pre-wrap !important;
-        /* Allows text to wrap when it hits the container boundary,
-                   but respects line breaks from the source. */
-        word-break: break-word; /* Prevents overflow for long words/lines */
-        margin: 0; /* Remove default margin from pre element */
-        padding: 0; /* Adjust padding if necessary */
-        background: transparent; /* Ensure it looks like a normal cell */
-        border: none; /* Remove any border */
-    }
-</style>
-
 <PageTitle>Snapshot</PageTitle>
 
-<h1>Snapshot</h1>
-<RadzenCard>
-    <RadzenStack Orientation="Orientation.Vertical">
-        <!-- presets -->
-        <RadzenRow>
-            <RadzenColumn Size="12">
-                <SnapshotPresetPicker OnPresetSelected="OnPresetSelected" />
-            </RadzenColumn>
-        </RadzenRow>
+<div class="workspace @(_inputHidden ? "no-input" : "")">
+    <!-- input -->
+    <section class="input" aria-label="input">
+        <SnapshotPresetPicker OnPresetSelected="OnPresetSelectedAsync"
+                              Disabled="@_isBusy" />
 
-        <RadzenRow>
-            <!-- input -->
-            <RadzenColumn Size="6" SizeSM="12" SizeMD="6">
-                <RadzenTextArea @bind-Value="@Text" Placeholder="text"
-                                class="rz-w-100" Rows="10"
-                                Style="font-family: Courier New, Courier, monospace" />
-            </RadzenColumn>
+        <label for="base-text">base text</label>
+        <textarea id="base-text" class="base-text" spellcheck="false"
+                  value="@_text"
+                  @onchange="@(e => SetText(e.Value?.ToString()))"></textarea>
 
-            <!-- operations -->
-            <RadzenColumn Size="6" SizeSM="12" SizeMD="6">
-                <RadzenTextArea @bind-Value="@OperationText" Placeholder="operations"
-                                class="rz-w-100" Rows="10"
-                                Style="font-family: Courier New, Courier, monospace" />
-            </RadzenColumn>
-        </RadzenRow>
-        <RadzenRow>
-            <!-- text characters -->
-            <RadzenColumn Size="12">
-                <RadzenStack Orientation="Orientation.Vertical">
-                    <!-- tag -->
-                    @if (SelectedChainTag != null)
-                    {
-                        <RadzenText Text="@SelectedChainTag" TextStyle="TextStyle.Button" />
-                    }
-                    <!-- characters -->
-                    <StringView Chars="@TextChars" />
-                    <!-- deleted characters -->
-                    <RadzenColumn Size="12" SizeSM="12" SizeMD="8">
-                        <StringView Chars="@DeletedChars"
-                                    BackgroundColor="#ffd1c2" NoIndex="true" />
-                    </RadzenColumn>
-                </RadzenStack>
-            </RadzenColumn>
-        </RadzenRow>
-
-        <!-- buttons -->
-        <RadzenStack Orientation="Orientation.Horizontal" Gap="8px">
-            <!-- parse -->
-            <RadzenButton Text="Parse" Click="ParseAsync"
-                          ButtonStyle="ButtonStyle.Primary" />
-
-            <!-- build request -->
-            <RadzenButton Text="Build Request" Click="BuildRequest" />
-
-            <!-- selected tag -->
-            @if (ChainTags.Count > 0)
+        <div class="heading">
+            characters and IDs
+            <span>@(ActiveVersion?.Tag ?? "base text"), @_textChars.Count</span>
+        </div>
+        <div class="char-list">
+            <StringView Chars="@_textChars" SelectedId="@_selectedNodeId"
+                        CharSelected="@(c => InspectNode(c.Id))" />
+            @if (_deletedChars.Count > 0)
             {
-                <RadzenDropDown @bind-Value="@SelectedChainTag" Data="@ChainTags" />
+                <div class="heading">removed by @_activeTag</div>
+                <StringView Chars="@_deletedChars" Deleted="true"
+                            SelectedId="@_selectedNodeId"
+                            CharSelected="@(c => InspectNode(c.Id))" />
             }
-        </RadzenStack>
-
-        <!-- parse/build-request progress -->
-        <div class="rz-w-100">
-            <RadzenProgressBar Value="100" Visible="IsParsingBusy"
-                               Style="height: 8px;margin-top:8px"
-                               ShowValue="false"
-                               Mode="ProgressBarMode.Indeterminate" />
-        </div>
-    </RadzenStack>
-
-    <!-- parsed operations -->
-    <RadzenPanel AllowCollapse="true">
-        <HeaderTemplate>
-            <RadzenText TextStyle="TextStyle.H6">
-                <RadzenIcon Icon="list_alt" /> operations
-            </RadzenText>
-        </HeaderTemplate>
-        <ChildContent>
-            <RadzenDataGrid AllowAlternatingRows="true" AllowSorting="true"
-                            AllowColumnResize="true"
-                            AllowFiltering="true" Data="@Operations"
-                            TItem="CharChainOperation" @ref="OperationsGrid"
-                            SelectionMode="DataGridSelectionMode.Single"
-                            FilterMode="FilterMode.Advanced"
-                            LogicalFilterOperator="LogicalFilterOperator.Or"
-                            Title="operations">
-                <Columns>
-                    <RadzenDataGridColumn TItem="CharChainOperation"
-                                          Property="Id" Title="ID" />
-                    <RadzenDataGridColumn TItem="CharChainOperation"
-                                          Property="Type" Title="type" />
-                    <RadzenDataGridColumn TItem="CharChainOperation"
-                                          Property="GroupId" Title="group" />
-                    <RadzenDataGridColumn TItem="CharChainOperation"
-                                          Property="At" Title="at" />
-                    <RadzenDataGridColumn TItem="CharChainOperation"
-                                          Property="Run" Title="run" />
-                    <RadzenDataGridColumn TItem="CharChainOperation"
-                                          Property="Value" Title="value" />
-                    <RadzenDataGridColumn TItem="CharChainOperation"
-                                          Property="InputTag" Title="tag-in" />
-                    <RadzenDataGridColumn TItem="CharChainOperation"
-                                          Property="OutputTag" Title="tag-out" />
-                </Columns>
-            </RadzenDataGrid>
-        </ChildContent>
-    </RadzenPanel>
-</RadzenCard>
-
-<RadzenCard>
-    <RadzenStack Orientation="Orientation.Horizontal">
-        <!-- run -->
-        <RadzenButton Text="Run" Click="Run">
-            run
-            <RadzenBadge Text="@Operations.Count.ToString()" />
-        </RadzenButton>
-
-        <!-- no trace features -->
-        <div>
-            <RadzenCheckBox @bind-Value="@NoTraceFeatures" Name="ckNoTrace" />
-            <RadzenLabel Text="no trace features" Component="ckNoTrace" />
         </div>
 
-        <!-- export -->
-        <RadzenButton Text="Export" Click="Export">
-            export
-        </RadzenButton>
-    </RadzenStack>
+        <label for="operations">operations</label>
+        <textarea id="operations" class="operations" spellcheck="false"
+                  wrap="off" @bind="_operationText"></textarea>
 
-    <div class="rz-w-100">
-        <RadzenProgressBar Value="100" Visible="IsBusy"
-                           Mode="ProgressBarMode.Indeterminate" 
-                           Style="height: 8px;margin-top:8px" 
-                           ShowValue="false"/>
-    </div>
+        @if (_error != null)
+        {
+            <div class="message error" role="alert">@_error</div>
+        }
+        else if (IsStale)
+        {
+            <div class="message" role="status">
+                Input changed: run again to update the results.
+            </div>
+        }
+
+        <div class="actions">
+            <RadzenButton Text="Run" Icon="play_arrow" Click="RunAsync"
+                          Size="ButtonSize.Small" Disabled="@_isBusy"
+                          title="Parse and execute operations" />
+            <RadzenButton Text="Export" Click="ExportAsync"
+                          Size="ButtonSize.Small" Variant="Variant.Outlined"
+                          Disabled="@_isBusy"
+                          title="Execute operations and render TEI" />
+            <RadzenButton Text="Parse" Click="Parse"
+                          Size="ButtonSize.Small" Variant="Variant.Outlined"
+                          Disabled="@_isBusy"
+                          title="Check operations without executing them" />
+            <RadzenButton Text="Copy request" Click="BuildRequestAsync"
+                          Size="ButtonSize.Small" Variant="Variant.Outlined"
+                          Disabled="@_isBusy"
+                          title="Copy the corresponding API request" />
+            <label class="check">
+                <input type="checkbox" @bind="_noTraceFeatures" />
+                no trace features
+            </label>
+        </div>
+    </section>
 
     <!-- results -->
-    <RadzenTabs RenderMode="TabRenderMode.Client" SelectedIndex="@ResultIndex">
-        <Tabs>
-            <RadzenTabsItem Text="texts">
-                <RadzenDataGrid AllowAlternatingRows="true" Data="@TaggedTexts"
-                                AllowColumnResize="true"
-                                AllowSorting="true" AllowFiltering="true"
-                                TItem="Tuple<string, string>"
-                                SelectionMode="DataGridSelectionMode.Single"
-                                FilterMode="FilterMode.Advanced"
-                                Title="texts">
-                    <Columns>
-                        <RadzenDataGridColumn TItem="Tuple<string, string>"
-                                              Property="Item1" Title="tag"
-                                              Width="120px" />
-                        <RadzenDataGridColumn TItem="Tuple<string, string>"
-                                              Title="text">
-                            <Template>
-                                <div class="rz-text-wrap">@context.Item2</div>
-                            </Template>
-                        </RadzenDataGridColumn>
-                    </Columns>
-                </RadzenDataGrid>
-            </RadzenTabsItem>
-            <RadzenTabsItem Text="steps">
-                <RadzenDataGrid AllowAlternatingRows="true" Data="@Steps"
-                                AllowColumnResize="true"
-                                AllowSorting="true" AllowFiltering="true"
-                                @ref="StepsGrid"
-                                TItem="ChainOperationContextStep"
-                                SelectionMode="DataGridSelectionMode.Single"
-                                FilterMode="FilterMode.Advanced"
-                                Title="steps">
-                    <Columns>
-                        <RadzenDataGridColumn TItem="ChainOperationContextStep"
-                                              Property="InputTag" Title="in"
-                                              Width="80px" />
-                        <RadzenDataGridColumn TItem="ChainOperationContextStep"
-                                              Title="out" Width="80px">
-                            <Template>
-                                <strong>@context.OutputTag</strong>
-                            </Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="ChainOperationContextStep"
-                                              Title="operation">
-                            <Template>
-                                <div class="rz-text-wrap">@context.Operation</div>
-                            </Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="ChainOperationContextStep"
-                                              Title="text">
-                            <Template>
-                                <pre class="multiline-text">@context.Result</pre>
-                            </Template>
-                        </RadzenDataGridColumn>
-                        <RadzenDataGridColumn TItem="ChainOperationContextStep"
-                                              Title="c-features"
-                                              Filterable="false">
-                            <Template>
-                                <ul style="white-space: normal; word-break: break-word; margin: 0; padding-left: 1.2em;">
-                                    @foreach (var f in (_context?.Chain.GlobalFeatures.Get(context.OutputTag) ?? []))
-                                    {
-                                        <li>
-                                            <span class="@(f.Name == "version" ? "feature-important" : "")">@f</span>
-                                        </li>
-                                    }
-                                </ul>
-                            </Template>
-                        </RadzenDataGridColumn>
-                    </Columns>
-                </RadzenDataGrid>
-                @if (_context != null)
+    <section class="results" aria-label="results">
+        <div class="tabs">
+            <button type="button" class="toggle-input"
+                    title="@(_inputHidden ? "show input" : "hide input")"
+                    aria-label="@(_inputHidden ? "show input" : "hide input")"
+                    @onclick="@(() => _inputHidden = !_inputHidden)">
+                <RadzenIcon Icon="@(_inputHidden
+                    ? "left_panel_open" : "left_panel_close")" />
+            </button>
+            <div role="tablist">
+                @foreach (ResultTab tab in Enum.GetValues<ResultTab>())
                 {
-                    <div style="margin-top: 12px">
-                        <OpFeatureDictionaryView Features="@GetAllNodeFeatures()"
-                                                 NodeGetter="@GetNodeLabel" />
-                    </div>
+                    <button type="button" role="tab" @key="tab"
+                            aria-selected="@(tab == _tab ? "true" : "false")"
+                            @onclick="@(() => _tab = tab)">
+                        @tab.ToString().ToLowerInvariant()
+                    </button>
                 }
-            </RadzenTabsItem>
-            <RadzenTabsItem Text="chain">
-                <div style="display: grid; grid-template-columns: auto 1fr; gap: 16px">
-                    <div>
-                        <pre>@ChainDump</pre>
-                    </div>
-                    <RadzenChart>
-                        <RadzenPieSeries Data="@ChainStats" Title="chain"
-                                         CategoryProperty="Item1" ValueProperty="Item2">
-                            <RadzenSeriesDataLabels Visible="true" />
-                        </RadzenPieSeries>
-                    </RadzenChart>
-                </div>
-            </RadzenTabsItem>
-            <RadzenTabsItem Text="export">
-                <div style="margin-bottom: 10px">
-                    <RadzenButton Text="Copy"
-                                  Click="CopyRenderedTextAsync"
-                                  Disabled="@(RenderedXml == null)" />
-                    <RadzenButton Text="See tree"
-                                  Click="() => OpenUrl(MermaidUrl!)"
-                                  Disabled="@(MermaidUrl == null)" />
-                </div>
-                <div>
-                    <CodeHighlight Indent="false" Code="@RenderedXml" CodeLanguage="xml" />
-                </div>
-            </RadzenTabsItem>
-        </Tabs>
-    </RadzenTabs>
-
-    @if (Chain != null)
-    {
-        <div>
-            <RadzenDropDown @bind-Value="@SelectedChainTags" Data="@ChainTags"
-                            Multiple="true" Placeholder="chain tags"
-                            Style="margin-bottom:8px" />
+            </div>
+            @if (_isBusy)
+            {
+                <span class="busy" role="status">running…</span>
+            }
         </div>
-        <ChainView Chain="@Chain" Tags="@SelectedChainTags" />
+
+        <VersionBar Result="@_result" ActiveTag="@_activeTag"
+                    ActiveTagChanged="SetActiveTag" />
+
+        <!-- the diagram is only hidden, to keep its zoom and layout -->
+        <div class="panel diagram" hidden="@(_tab != ResultTab.Diagram)">
+            <div class="canvas">
+                <ChainView Result="@_result" ActiveTag="@_activeTag"
+                           Visible="@(_tab == ResultTab.Diagram)"
+                           @bind-SelectedNodeId="_selectedNodeId" />
+            </div>
+            @if (_selectedNodeId != null)
+            {
+                <div class="inspector">
+                    <NodeInspector Result="@_result"
+                                   ActiveTag="@_activeTag"
+                                   @bind-NodeId="_selectedNodeId"
+                                   TagSelected="SetActiveTag" />
+                </div>
+            }
+        </div>
+
+        @if (_result != null)
+        {
+            switch (_tab)
+            {
+                case ResultTab.Texts:
+                    <div class="panel scroll" role="tabpanel">
+                        @DiffToolbar
+                        <table class="data">
+                            <thead>
+                                <tr>
+                                    <th>version</th>
+                                    <th>from</th>
+                                    <th>length</th>
+                                    <th class="widest">text</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (SnapshotVersion v in _result.Versions)
+                                {
+                                    <tr @key="v.Tag"
+                                        class="@(v.Tag == _activeTag ? "active" : "")"
+                                        @onclick="@(() => SetActiveTag(v.Tag))">
+                                        <td>
+                                            <b style="@($"color: {v.Color}")">@v.Tag</b>
+                                            @if (v.StageName != null)
+                                            {
+                                                <div>@v.StageName</div>
+                                            }
+                                        </td>
+                                        <td>@v.Step?.InputTag</td>
+                                        <td>@v.Nodes.Count</td>
+                                        <td>
+                                            <DiffText Nodes="@v.Nodes"
+                                                      OldNodes="@GetReferenceNodes(v)" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    break;
+
+                case ResultTab.Steps:
+                    <div class="panel scroll" role="tabpanel">
+                        @DiffToolbar
+                        <table class="data">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>versions</th>
+                                    <th>operation</th>
+                                    <th class="wide">text</th>
+                                    <th>version features</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (SnapshotStep s in _result.Steps)
+                                {
+                                    <tr @key="s.Number"
+                                        class="@(s.OutputTag == _activeTag ? "active" : "")"
+                                        @onclick="@(() => SetActiveTag(s.OutputTag))">
+                                        <td>@s.Number</td>
+                                        <td class="nowrap">
+                                            @s.InputTag →
+                                            <b style="@($"color: {_result.GetVersion(s.OutputTag)?.Color}")">@s.OutputTag</b>
+                                        </td>
+                                        <td class="operation">
+                                            <b>@s.Type</b>
+                                            <code>@s.Operation</code>
+                                        </td>
+                                        <td>
+                                            <DiffText Nodes="@s.OutputNodes"
+                                                      OldNodes="@GetReferenceNodes(s)"
+                                                      MarkedIds="@(s.Type == OperationType.Annotate ? s.Step.RefNodeIds : null)" />
+                                        </td>
+                                        <td class="features">
+                                            <FeatureList Features="@(_result.GetVersion(s.OutputTag)?.Features ?? [])" />
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    break;
+
+                case ResultTab.Features:
+                    <div class="panel scroll padded" role="tabpanel">
+                        @if (ActiveVersion == null)
+                        {
+                            <p>Select a version to see its features.</p>
+                        }
+                        else
+                        {
+                            @if (ActiveVersion.Features.Count > 0)
+                            {
+                                <h2>version features</h2>
+                                <FeatureList Features="@ActiveVersion.Features" />
+                            }
+                            <h2>node features</h2>
+                            <OpFeatureDictionaryView Result="@_result"
+                                                     Version="@ActiveVersion"
+                                                     NodeSelected="@(id => InspectNode(id))" />
+                        }
+                    </div>
+                    break;
+
+                case ResultTab.Structure:
+                    <div class="panel scroll padded" role="tabpanel">
+                        <StructureView Result="@_result" ActiveTag="@_activeTag"
+                                       TagSelected="SetActiveTag"
+                                       NodeSelected="@(id => InspectNode(id))" />
+                    </div>
+                    break;
+
+                case ResultTab.Export:
+                    <div class="panel scroll padded" role="tabpanel">
+                        @if (_renderedXml == null)
+                        {
+                            <p>
+                                Click Export to get a sample TEI rendition of
+                                these results.
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="actions">
+                                <RadzenButton Text="Copy" Icon="content_copy"
+                                              Size="ButtonSize.Small"
+                                              Click="CopyExportAsync" />
+                                <a href="@_mermaidUrl" target="_blank"
+                                   rel="noopener">see tree</a>
+                            </div>
+                            <CodeHighlight Indent="false" Code="@_renderedXml"
+                                           CodeLanguage="xml" />
+                        }
+                    </div>
+                    break;
+            }
+        }
+
+        @if (_tab == ResultTab.Operations)
+        {
+            <div class="panel" role="tabpanel">
+                <RadzenDataGrid AllowAlternatingRows="true" AllowSorting="true"
+                                AllowColumnResize="true" AllowFiltering="true"
+                                Data="@_operations" TItem="CharChainOperation"
+                                Density="Density.Compact"
+                                FilterMode="FilterMode.SimpleWithMenu"
+                                LogicalFilterOperator="LogicalFilterOperator.Or"
+                                EmptyText="No operations: write some and click Parse or Run."
+                                Style="height: 100%">
+                    <Columns>
+                        <RadzenDataGridColumn Property="Type" Title="type" Width="120px" />
+                        <RadzenDataGridColumn Property="At" Title="at" Width="80px" />
+                        <RadzenDataGridColumn Property="Run" Title="run" Width="80px" />
+                        <RadzenDataGridColumn Title="to" Width="80px"
+                                              Sortable="false" Filterable="false">
+                            <Template Context="op">@GetTo(op)</Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Value" Title="value" Width="130px" />
+                        <RadzenDataGridColumn Property="InputTag" Title="tag in" Width="90px" />
+                        <RadzenDataGridColumn Property="OutputTag" Title="tag out" Width="90px" />
+                        <RadzenDataGridColumn Property="GroupId" Title="group" Width="120px" />
+                        <RadzenDataGridColumn Title="features and sources" Width="320px"
+                                              Sortable="false" Filterable="false">
+                            <Template Context="op">
+                                <div class="rz-text-wrap">
+                                    <FeatureList Features="@op.Features" />
+                                    @foreach (OperationSource source in op.Sources)
+                                    {
+                                        <div>source: @source</div>
+                                    }
+                                </div>
+                            </Template>
+                        </RadzenDataGridColumn>
+                        <RadzenDataGridColumn Property="Id" Title="ID" Width="120px" />
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private static string GetTo(CharChainOperation op)
+    {
+        if (op is not IHasToArgument to) return "";
+        string run = op is CharChainSwapOperation { ToRun: > 1 } swap
+            ? $"×{swap.ToRun}" : "";
+        return $"{(to.ToAsIndex ? "@" : "")}{to.To}{run}";
     }
-</RadzenCard>
+
+    private RenderFragment DiffToolbar => @<div class="diff-bar">
+        <label>
+            compare with
+            <select @bind="_diffReference">
+                <option value="@DiffReference.Previous">previous version</option>
+                <option value="@DiffReference.Input">operation's input</option>
+                <option value="@DiffReference.Base">base text</option>
+                <option value="@DiffReference.None">nothing</option>
+            </select>
+        </label>
+        <span class="key">
+            <ins>added</ins> <del>removed</del>
+            <span class="moved">dashed: moved</span>
+        </span>
+    </div>;
+}

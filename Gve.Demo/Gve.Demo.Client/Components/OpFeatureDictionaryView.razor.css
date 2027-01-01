@@ -1,0 +1,53 @@
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+    margin-bottom: 12px;
+}
+
+    .bar label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .bar span {
+        color: #5f6c7b;
+    }
+
+input[type=search] {
+    width: 13rem;
+    padding: 3px 8px;
+    border: 1px solid #c8d0d9;
+    border-radius: 5px;
+}
+
+.nodes {
+    columns: 18rem;
+    column-gap: 1.5rem;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+    .nodes li {
+        break-inside: avoid;
+        padding-bottom: 10px;
+    }
+
+    .nodes button {
+        padding: 0 6px;
+        border: 1px solid #c8d0d9;
+        border-radius: 5px;
+        background-color: #fff;
+        color: inherit;
+    }
+
+        .nodes button:hover {
+            border-color: #2b6cb0;
+        }
+
+.nodes em, .empty {
+    color: #5f6c7b;
+}

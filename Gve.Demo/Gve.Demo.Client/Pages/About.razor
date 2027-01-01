@@ -2,17 +2,19 @@
 
 <PageTitle>About GVE Demo</PageTitle>
 
+<div class="page-text">
 <h1>About GVE Demo</h1>
 
-<article style="column-width: 800px">
+<article>
     <section>
         <h2>Model</h2>
         <p>
             This demo allows playing with the chain model by directly consuming
-            its backend components logic. As a quick start, just
-            click <b>Parse</b>, and then <b>Run</b>, and inspect generated data.
-            The chain diagram at the bottom is interactive: select one or more
-            versions, and drag nodes at will.
+            its backend components logic. As a quick start, just open the
+            <a href="snapshot">Snapshot</a> page, which already shows a
+            minimal sample, and select its versions to inspect generated data.
+            The chain diagram is interactive: pan and zoom it, click a node to
+            get its details, and drag nodes at will.
         </p>
         <p>
             A chain data structure consists of a linear sequence of nodes, each
@@ -56,10 +58,34 @@
             pair from the list.
         </p>
         <p>
-            Once you have entered these data, click <code>Parse</code> to parse
-            operations, and then <code>Run</code> to run them and inspect the
-            results.
+            Once you have entered these data, click <code>Run</code> to parse
+            and run operations, and inspect the results. Presets are run
+            automatically.
         </p>
+        <p>
+            The version selected at the top of the results is the one used by
+            all the tabs:
+        </p>
+        <ul>
+            <li>
+                <b>diagram</b>: nodes and links. The base text flows in rows,
+                and the nodes added by later versions are stacked above the
+                place where they are inserted. Links connecting the same nodes
+                in more versions are drawn once, with the tags of these
+                versions. Nodes always connected in the same way are merged
+                into a single box, unless you turn this off.
+            </li>
+            <li>
+                <b>texts</b> and <b>steps</b>: the text of each version and
+                the operation generating it, compared with another version.
+                The comparison is based on the identity of nodes rather than
+                on their characters, so it also shows when nodes were moved.
+            </li>
+            <li><b>operations</b>: parsed operations.</li>
+            <li><b>features</b>: metadata of the version and its nodes.</li>
+            <li><b>structure</b>: statistics and the list of nodes.</li>
+            <li><b>export</b>: the TEI rendition.</li>
+        </ul>
         <p>
             To get a sample TEI rendition of the result, click <code>Export</code>.
             This currently just uses one specific TEI output, inspired by the
@@ -69,3 +95,4 @@
             development, which has just started.</p>
     </section>
 </article>
+</div>

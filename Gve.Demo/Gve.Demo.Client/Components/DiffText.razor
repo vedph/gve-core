@@ -1,0 +1,25 @@
+@using Gve.Demo.Client.Services
+
+@* the compiler drops the whitespace around code blocks, so that only the text
+   of segments is rendered here *@
+<div class="diff">
+    @foreach (DiffSegment s in _segments)
+    {
+        @if (s.Kind == DiffKind.Added)
+        {
+            <ins class="@GetClass(s)" title="@GetTitle(s)">@GetText(s)</ins>
+        }
+        else if (s.Kind == DiffKind.Removed)
+        {
+            <del class="@GetClass(s)" title="@GetTitle(s)">@GetText(s)</del>
+        }
+        else
+        {
+            <span class="@GetClass(s)">@GetText(s)</span>
+        }
+    }
+</div>
+@if (_isUnchanged)
+{
+    <div class="same">same text</div>
+}

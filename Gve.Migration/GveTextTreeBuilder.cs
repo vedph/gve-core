@@ -236,7 +236,9 @@ public sealed class GveTextTreeBuilder
 
             // collect IDs and their ordinals
             foreach (string key in context.NodeFeatures.Keys
-                .Where(k => k.StartsWith(prefix)))
+                .Where(k => k.StartsWith(prefix, StringComparison.Ordinal)
+                // the tag might include _ too
+                && k.LastIndexOf('_') == prefix.Length - 1))
             {
                 // get the requested feature if present
                 OperationFeature? f = context.NodeFeatures[key].FirstOrDefault(
@@ -625,7 +627,9 @@ public sealed class GveTextTreeBuilder
 
         // look for the first node with seg-out feature in TAG_ID keys
         foreach (string key in context.NodeFeatures.Keys
-            .Where(k => k.StartsWith(prefix)))
+            .Where(k => k.StartsWith(prefix, StringComparison.Ordinal)
+                // the tag might include _ too
+                && k.LastIndexOf('_') == prefix.Length - 1))
         {
             // get the requested feature if present
             OperationFeature? f = context.NodeFeatures[key].FirstOrDefault(

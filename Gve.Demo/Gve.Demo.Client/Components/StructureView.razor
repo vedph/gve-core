@@ -1,0 +1,118 @@
+@using Gve.Demo.Client.Services
+@using Gve.Text
+
+@if (Result is SnapshotResult result)
+{
+    <p>
+        The whole chain has <b>@result.Context.Chain.Nodes.Count nodes</b> and
+        <b>@result.Context.Chain.Links.Count links</b>, which make
+        <b>@result.Edges.Count distinct connections</b> shared by
+        @result.Versions.Count versions.
+    </p>
+
+    <h2>versions</h2>
+    <div class="table">
+        <table>
+            <thead>
+                <tr>
+                    <th>version</th>
+                    <th>from</th>
+                    <th>operation</th>
+                    <th class="n">text nodes</th>
+                    <th class="n">new nodes</th>
+                    <th class="n">removed nodes</th>
+                    <th class="n">links</th>
+                    <th class="n" title="Links which are not used by the text of this version: usually there are none">unused links</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (SnapshotVersion v in result.Versions)
+                {
+                    <tr @key="v.Tag" class="@(v.Tag == ActiveTag ? "active" : "")"
+                        @onclick="@(() => TagSelected.InvokeAsync(v.Tag))">
+                        <td><b style="@($"color: {v.Color}")">@v.Tag</b> @v.StageName</td>
+                        <td>@v.Step?.InputTag</td>
+                        <td>@v.Step?.Type</td>
+                        <td class="n">@v.Nodes.Count</td>
+                        <td class="n">@v.NewNodeCount</td>
+                        <td class="n">@v.DeletedNodes.Count</td>
+                        <td class="n">@v.LinkCount</td>
+                        <td class="n">@v.OffPathLinkCount</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2>nodes</h2>
+    <RadzenDataGrid Data="@_rows" TItem="NodeRow" AllowSorting="true"
+                    AllowFiltering="true" AllowPaging="true" PageSize="25"
+                    FilterMode="FilterMode.SimpleWithMenu"
+                    Density="Density.Compact"
+                    RowClick="@(a => NodeSelected.InvokeAsync(a.Data!.Id))">
+        <Columns>
+            <RadzenDataGridColumn Property="Id" Title="ID" Width="90px" />
+            <RadzenDataGridColumn Property="Label" Title="character" Width="110px" />
+            <RadzenDataGridColumn Property="SourceTag" Title="added by" Width="110px" />
+            <RadzenDataGridColumn Property="Versions" Title="in versions" />
+            <RadzenDataGridColumn Property="Incoming" Title="sources" Width="110px" />
+            <RadzenDataGridColumn Property="Outgoing" Title="targets" Width="110px" />
+        </Columns>
+    </RadzenDataGrid>
+}
+
+@code {
+    private sealed record NodeRow(int Id, string Label, string SourceTag,
+        string Versions, int Incoming, int Outgoing);
+
+    private SnapshotResult? _rowsResult;
+    private List<NodeRow> _rows = [];
+
+    /// <summary>
+    /// Gets or sets the result whose chain is displayed.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public SnapshotResult? Result { get; set; }
+
+    /// <summary>
+    /// Gets or sets the tag of the selected version, if any.
+    /// </summary>
+    [Parameter]
+    public string? ActiveTag { get; set; }
+
+    /// <summary>
+    /// Occurs when a version is selected.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> TagSelected { get; set; }
+
+    /// <summary>
+    /// Occurs when a node is selected.
+    /// </summary>
+    [Parameter]
+    public EventCallback<int> NodeSelected { get; set; }
+
+    /// <summary>
+    /// Called when parameters are set.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_rowsResult, Result)) return;
+        _rowsResult = Result;
+        if (Result == null)
+        {
+            _rows = [];
+            return;
+        }
+
+        ILookup<int, ChainEdge> incoming =
+            Result.Edges.ToLookup(e => e.TargetId);
+        ILookup<int, ChainEdge> outgoing =
+            Result.Edges.ToLookup(e => e.SourceId);
+        _rows = [.. Result.Context.Chain.Nodes.Select(n => new NodeRow(
+            n.Id, CharLabel.Get(n.Data), n.SourceTag,
+            Result.GetTagRanges(Result.Versions
+                .Where(v => v.NodeIds.Contains(n.Id)).Select(v => v.Tag)),
+            incoming[n.Id].Count(), outgoing[n.Id].Count()))];
+    }
+}

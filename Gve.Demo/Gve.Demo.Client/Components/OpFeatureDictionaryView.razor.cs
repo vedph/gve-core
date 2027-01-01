@@ -1,79 +1,73 @@
-﻿using Gve.Text;
+﻿using Gve.Demo.Client.Services;
+using Gve.Text;
 using Microsoft.AspNetCore.Components;
 
 namespace Gve.Demo.Client.Components;
 
+/// <summary>
+/// The features of all the nodes in a version.
+/// </summary>
+/// <seealso cref="ComponentBase" />
 public partial class OpFeatureDictionaryView
 {
-    private string? _selectedTag;
+    private string _filter = "";
+    private bool _showTrace;
 
+    /// <summary>
+    /// Gets or sets the result with features.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public SnapshotResult? Result { get; set; }
+
+    /// <summary>
+    /// Gets or sets the version whose features are displayed.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public SnapshotVersion? Version { get; set; }
+
+    /// <summary>
+    /// Occurs when a node is selected.
+    /// </summary>
     [Parameter]
-    public Dictionary<string, List<OperationFeature>> Features { get; set; } = [];
+    public EventCallback<int> NodeSelected { get; set; }
 
-    [Parameter]
-    public Func<int, string>? NodeGetter { get; set; }
-
-    public List<string> Tags { get; set; } = [];
-
-    public string? SelectedTag
+    /// <summary>
+    /// Determines whether the specified feature was automatically added by
+    /// operations rather than being specified by users.
+    /// </summary>
+    /// <param name="feature">The feature.</param>
+    /// <returns>True if system feature.</returns>
+    /// <exception cref="ArgumentNullException">feature</exception>
+    public static bool IsSystemFeature(OperationFeature feature)
     {
-        get => _selectedTag;
-        set
+        ArgumentNullException.ThrowIfNull(feature);
+        return feature.IsTraceFeature() ||
+            feature.Name == OperationMetadata.OPID_KEY ||
+            feature.Name == OperationMetadata.DEL_KEY;
+    }
+
+    private bool IsMatch(OperationFeature feature) =>
+        (_showTrace || !IsSystemFeature(feature)) &&
+        (_filter.Length == 0 ||
+         feature.Name.Contains(_filter, StringComparison.OrdinalIgnoreCase) ||
+         feature.Value?.Contains(_filter,
+            StringComparison.OrdinalIgnoreCase) == true);
+
+    private List<(ChainNode<char>, List<OperationFeature>)> GetGroups()
+    {
+        List<(ChainNode<char>, List<OperationFeature>)> groups = [];
+        if (Result == null || Version == null) return groups;
+
+        // nodes in text order, followed by those no more in the text
+        foreach (ChainNode<char> node in Version.Nodes.Concat(
+            Result.Context.Chain.Nodes.Where(
+                n => !Version.NodeIds.Contains(n.Id))))
         {
-            if (_selectedTag != value)
-            {
-                _selectedTag = value;
-                UpdateTagFeatures();
-            }
+            List<OperationFeature> features =
+                [.. Result.GetNodeFeatures(Version.Tag, node.Id)
+                    .Where(IsMatch)];
+            if (features.Count > 0) groups.Add((node, features));
         }
-    }
-
-    public Dictionary<string, List<OperationFeature>> TagFeatures { get; set; } = [];
-
-    private void UpdateTagFeatures()
-    {
-        if (_selectedTag != null)
-        {
-            Dictionary<string, List<OperationFeature>> feats = [];
-            string prefix = $"{_selectedTag}_";
-
-            foreach (var kvp in Features
-                .Where(p => p.Key.StartsWith(prefix, StringComparison.Ordinal))
-                .OrderBy(p => int.Parse(p.Key.AsSpan(p.Key.IndexOf('_') + 1))))
-            {
-                feats[kvp.Key] = kvp.Value;
-            }
-            TagFeatures = feats;
-        }
-        else
-        {
-            TagFeatures = [];
-        }
-    }
-
-    protected override void OnParametersSet()
-    {
-        // tags
-        _selectedTag = null;
-        Tags = [.. Features.Keys
-            .Select(s => s[..s.IndexOf('_')])
-            .Distinct()
-            .OrderBy(t => int.TryParse(t.AsSpan(1), out int n) ? n : int.MaxValue)
-            .ThenBy(t => t)];
-
-        // tag features, filtered by tag and sorted by node ID
-        UpdateTagFeatures();
-    }
-
-    public void ClearFeatures()
-    {
-        SelectedTag = null;
-        TagFeatures = [];
-    }
-
-    public string GetNodeLabel(string key)
-    {
-        int id = int.Parse(key.AsSpan(key.IndexOf('_') + 1));
-        return NodeGetter?.Invoke(id) ?? "";
+        return groups;
     }
 }

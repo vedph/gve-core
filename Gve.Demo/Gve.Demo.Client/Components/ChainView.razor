@@ -1,21 +1,157 @@
-﻿@using Blazor.Diagrams.Components.Widgets
-@using Blazor.Diagrams.Core
-@using Blazor.Diagrams.Core.Geometry
-@using Blazor.Diagrams.Core.Models
+﻿@using Gve.Demo.Client.Services
+@using Gve.Text
+@implements IAsyncDisposable
 
-<!-- required to resolve DiagramCanvas component -->
-@using Blazor.Diagrams.Components
-@using Blazor.Diagrams.Core.Options
-@using Blazor.Diagrams.Options
-@using Blazor.Diagrams
+<div class="chain-view" style="@($"--active: {Active?.Color ?? "#607080"}")">
+    <div class="toolbar">
+        <div class="group" role="group" aria-label="zoom">
+            <button type="button" title="zoom out (-)"
+                    @onclick="@(() => CallViewAsync("zoom", 0.8))">
+                <RadzenIcon Icon="zoom_out" />
+            </button>
+            <span class="zoom" @ref="_zoomLabel"></span>
+            <button type="button" title="zoom in (+)"
+                    @onclick="@(() => CallViewAsync("zoom", 1.25))">
+                <RadzenIcon Icon="zoom_in" />
+            </button>
+            <button type="button" title="fit the whole diagram (0)"
+                    @onclick="@(() => CallViewAsync("fit"))">
+                <RadzenIcon Icon="fit_screen" />
+            </button>
+            <button type="button" title="show the changes of the selected version (c)"
+                    disabled="@(Active?.Step == null)"
+                    @onclick="@(() => CallViewAsync("focusChanges"))">
+                <RadzenIcon Icon="my_location" /> change
+            </button>
+        </div>
 
-<div style="margin-bottom: 8px;">
-    <RadzenButton Click="@(() => Diagram.ZoomToFit())">
-        <RadzenIcon Icon="aspect_ratio"/> zoom to fit
-    </RadzenButton>
-</div>
-<div style="width:100%; height: 1000px; border: 1px solid silver;">
-    <CascadingValue Value="Diagram">
-        <DiagramCanvas></DiagramCanvas>
-    </CascadingValue>
+        <label title="Draw nodes always connected in the same way as a single box">
+            <input type="checkbox" checked="@_mergeRuns"
+                   @onchange="@(e => SetMergeRuns(e.Value is true))" />
+            merge runs
+        </label>
+        <label>
+            <input type="checkbox" @bind="_showLabels" /> link tags
+        </label>
+        <label>
+            row width
+            <select value="@_rowWidth" @onchange="SetRowWidth">
+                <option value="500">narrow</option>
+                <option value="1000">medium</option>
+                <option value="2000">wide</option>
+                <option value="1000000">no wrap</option>
+            </select>
+        </label>
+        <RadzenDropDown TValue="IEnumerable<string>" Data="@AllTags"
+                        Value="@_shownTags" ValueChanged="@SetShownTags"
+                        Multiple="true" AllowSelectAll="true"
+                        SelectAllText="all versions" MaxSelectedLabels="3"
+                        SelectedItemsText="versions shown"
+                        Placeholder="no version shown" class="shown-tags"
+                        title="Versions shown in the diagram" />
+        @if (_moved)
+        {
+            <button type="button" @onclick="ResetLayout">
+                <RadzenIcon Icon="restart_alt" /> reset layout
+            </button>
+        }
+        <span class="counts">
+            @_layout?.NodeCount nodes, @_layout?.Edges.Count connections
+        </span>
+    </div>
+
+    <svg @ref="_svg" class="@(_showLabels ? "" : "no-labels")" tabindex="0"
+         role="application"
+         aria-label="Chain diagram. Use arrows to pan, + and - to zoom, 0 to fit.">
+        <defs>
+            <marker id="chain-arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                    markerWidth="9" markerHeight="9" orient="auto"
+                    markerUnits="userSpaceOnUse">
+                <path d="M0 1L10 5L0 9z" fill="context-stroke" />
+            </marker>
+        </defs>
+        <g class="viewport">
+            @if (_layout != null)
+            {
+                @foreach (LayoutEdge e in _layout.Edges
+                    .OrderBy(e => IsActive(e)))
+                {
+                    <g @key="@((e.Data.SourceId, e.Data.TargetId))"
+                       class="@GetEdgeClass(e)" style="@GetEdgeStyle(e)"
+                       data-s="@e.Source.Key" data-t="@e.Target.Key">
+                        <title>@GetEdgeTitle(e)</title>
+                        <path class="hit" d="@e.Path" />
+                        <path class="line" d="@e.Path"
+                              marker-end="url(#chain-arrow)" />
+                        @if (!e.IsShared)
+                        {
+                            <g class="label">
+                                <text x="@N(e.LabelX)" y="@N(e.LabelY)">@GetEdgeLabel(e)</text>
+                            </g>
+                        }
+                    </g>
+                }
+                @foreach (LayoutUnit u in _layout.Units)
+                {
+                    <g @key="u.Key" class="@GetUnitClass(u)" data-key="@u.Key"
+                       transform="@($"translate({N(u.X)} {N(u.Y)})")">
+                        <title>@GetUnitTitle(u)</title>
+                        <rect width="@N(u.Width)" height="@ChainLayout.UNIT_HEIGHT"
+                              rx="6"
+                              @onclick="@(() => SelectAsync(u.Nodes.FirstOrDefault()))" />
+                        @if (u.IsTerminal)
+                        {
+                            <g class="mark">
+                                <text x="@N(u.Width / 2)" y="23">@(u.Key == "head" ? "\u25B6" : "\u25A0")</text>
+                            </g>
+                        }
+                        else
+                        {
+                            double x = (u.Width - u.Nodes.Count
+                                * ChainLayout.CHAR_WIDTH) / 2;
+                            @for (int i = 0; i < u.Nodes.Count; i++)
+                            {
+                                ChainNode<char> node = u.Nodes[i];
+                                double left = x + i * ChainLayout.CHAR_WIDTH;
+                                bool wide = CharLabel.Get(node.Data).Length > 1;
+                                <g class="@GetCharClass(node, wide)"
+                                   @onclick="@(() => SelectAsync(node))">
+                                    @if (node.Id == SelectedNodeId)
+                                    {
+                                        <rect class="picked" x="@N(left)" y="2"
+                                              width="@ChainLayout.CHAR_WIDTH"
+                                              height="20" rx="2" />
+                                    }
+                                    @if (HasFeatures(node))
+                                    {
+                                        <line class="featured" y1="22" y2="22"
+                                              x1="@N(left + 1)" x2="@N(left + 9)" />
+                                    }
+                                    <text x="@N(left + 5)" y="17">@CharLabel.Get(node.Data)</text>
+                                </g>
+                            }
+                            <g class="ids">
+                                <text x="@N(u.Width / 2)" y="32">@u.IdLabel</text>
+                            </g>
+                        }
+                    </g>
+                }
+            }
+        </g>
+    </svg>
+
+    <div class="legend">
+        @if (Active != null)
+        {
+            <span><i class="box in"></i>in @Active.Tag</span>
+            <span><i class="box new"></i>added by @Active.Tag</span>
+            <span><i class="box gone"></i>removed by @Active.Tag</span>
+            <span><i class="box out"></i>not in @Active.Tag</span>
+            <span><i class="bar"></i>with features</span>
+        }
+        <span><i class="link"></i>shared by all the versions</span>
+        <span class="hint">
+            wheel: zoom · drag: pan or move nodes · click: inspect
+        </span>
+    </div>
 </div>

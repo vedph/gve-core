@@ -49,17 +49,17 @@ public sealed class CharChainDeleteOperation : CharChainOperation
         // add trace features to nodes before executing the operation
         AddNodeTraceFeatures(inputTag, outputTag, false, nodes, context);
 
-        // apply to single node or range
-        if (nodes.Count > 1)
-        {
-            context.Chain.DeleteRange(inputTag, outputTag, nodes[0], nodes[^1]);
-        }
-        else
-        {
-            context.Chain.Delete(inputTag, outputTag, nodes[0]);
-        }
+        // delete nodes
+        EnsureExecuted(context.Chain.DeleteRange(inputTag, outputTag,
+            nodes[0], nodes[^1]));
 
-        // trace features for nodes after executing the operation
+        // update context metadata. The target nodes must not be searched
+        // again, as they are no more in the input version when it is changed
+        // in place
+        UpdateContext(context, inputTag, outputTag, nodes, nodes);
+
+        // trace features for nodes after executing the operation: this
+        // must follow the copy of the input features, which would replace them
         if (leftNode is not null)
         {
             AddAdjacentNodeTraceFeature(inputTag, outputTag,
@@ -72,10 +72,6 @@ public sealed class CharChainDeleteOperation : CharChainOperation
                 OperationFeature.F_TRACE_RIGHT_ANCHOR, tail,
                 rightNode, context);
         }
-
-        // update context metadata
-        UpdateContext(context, inputTag, outputTag, nodes,
-            GetReferenceNodes(context.Chain, inputTag));
 
         // add delete feature
         for (int i = 0; i < nodes.Count; i++)

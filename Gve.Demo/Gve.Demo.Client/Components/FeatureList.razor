@@ -1,0 +1,24 @@
+@using Gve.Text
+
+<dl>
+    @foreach (OperationFeature f in Features)
+    {
+        <div class="@GetClass(f)">
+            <dt>@f.Name</dt>
+            <dd>@f.Value</dd>
+        </div>
+    }
+</dl>
+
+@code {
+    /// <summary>
+    /// Gets or sets the features.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IEnumerable<OperationFeature> Features { get; set; } = [];
+
+    private static string GetClass(OperationFeature f) =>
+        f.Name == OperationFeature.F_VERSION
+            ? "version"
+            : OpFeatureDictionaryView.IsSystemFeature(f) ? "system" : "";
+}

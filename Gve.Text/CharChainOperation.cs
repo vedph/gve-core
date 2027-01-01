@@ -103,6 +103,12 @@ public abstract partial class CharChainOperation(OperationType type) :
         return (inputTag, outputTag);
     }
 
+    // a version emptied by an operation has no links, but it still exists
+    private static bool HasVersion(ChainOperationContext<char> context,
+        string tag) =>
+        context.Chain.HasVersion(tag) ||
+        context.Steps.Exists(s => s.OutputTag == tag);
+
     /// <summary>
     /// Gets the input and output tags for executing this operation in the
     /// received <paramref name="context"/>, like <see cref="GetTags"/>, but
@@ -119,7 +125,14 @@ public abstract partial class CharChainOperation(OperationType type) :
         ChainOperationContext<char> context)
     {
         (string inputTag, string outputTag) = GetTags(context);
-        if (outputTag != inputTag && context.Chain.HasVersion(outputTag))
+        // an empty chain has no versions yet
+        if (context.Chain.Nodes.Count > 0 && !HasVersion(context, inputTag))
+        {
+            throw new InvalidOperationException(
+                $"The input version {inputTag} does not exist: " +
+                ToString());
+        }
+        if (outputTag != inputTag && HasVersion(context, outputTag))
         {
             throw new InvalidOperationException(
                 $"The output version {outputTag} already exists: " +
@@ -157,38 +170,90 @@ public abstract partial class CharChainOperation(OperationType type) :
 
         bool asIndex = atAsIndex ?? AtAsIndex;
         if (at == -1) at = At;
-        if (at == 0 && !asIndex) return [];
+        if (at == 0 && !asIndex)
+        {
+            // only an annotation can have no nodes
+            return Type == OperationType.Annotate
+                ? []
+                : throw new InvalidOperationException(
+                    "Node ID cannot be 0: " + ToString());
+        }
         if (run == -1) run = Run;
 
-        List<ChainNode<char>> nodes = [];
-
         // find at node
-        ChainNode<char>? node = FindNode(chain, at, asIndex, tag) ??
+        ChainNode<char> node = FindNode(chain, at, asIndex, tag) ??
             throw new InvalidOperationException(
                 "Node not found for the specified AT: " + ToString());
 
-        // add the first node
-        nodes.Add(node);
+        // a node found by its ID might belong to other versions only
+        EnsureNodeInVersion(chain, tag, node);
 
-        // if run is 1 (or 0, which is used for reference nodes), return
-        // the node only
-        if (run < 2) return nodes;
-
-        // else find end node by index from run (there must be one)
-        ChainNode<char>? next = node;
-        for (int i = 1; i < run; i++)
-        {
-            next = chain.GetNextNode(tag, next);
-            if (next == null) break;
-            nodes.Add(next);
-        }
-        if (next == null)
+        // get the nodes from run (if it is 1, or 0, which is used for
+        // reference nodes, this is the node only)
+        List<ChainNode<char>> nodes = chain.GetNodeRun(tag, node, run);
+        if (nodes.Count < run)
         {
             throw new InvalidOperationException(
                 "End node not found for the specified RUN: " + ToString());
         }
 
         return nodes;
+    }
+
+    private void EnsureNodeInVersion(Chain<char> chain, string tag,
+        ChainNode<char> node)
+    {
+        if (!chain.IsNodeInVersion(node, tag))
+        {
+            throw new InvalidOperationException(
+                $"Node {node} is not in version {tag}: {ToString()}");
+        }
+    }
+
+    /// <summary>
+    /// Gets the reference node of a move operation.
+    /// </summary>
+    /// <param name="chain">The chain.</param>
+    /// <param name="tag">The input version tag.</param>
+    /// <param name="to">The node ID or index.</param>
+    /// <param name="toAsIndex">True if <paramref name="to"/> is an index.
+    /// </param>
+    /// <param name="nodes">The nodes to be moved.</param>
+    /// <returns>Node.</returns>
+    /// <exception cref="InvalidOperationException">node not found, or not in
+    /// version, or being one of those to be moved.</exception>
+    protected ChainNode<char> GetToNode(Chain<char> chain, string tag, int to,
+        bool toAsIndex, IList<ChainNode<char>> nodes)
+    {
+        ArgumentNullException.ThrowIfNull(chain);
+        ArgumentNullException.ThrowIfNull(tag);
+        ArgumentNullException.ThrowIfNull(nodes);
+
+        ChainNode<char> node = FindNode(chain, to, toAsIndex, tag) ??
+            throw new InvalidOperationException(
+                "Node not found for the specified TO: " + ToString());
+        EnsureNodeInVersion(chain, tag, node);
+        if (nodes.Contains(node))
+        {
+            throw new InvalidOperationException(
+                "The move target is inside the moved text: " + ToString());
+        }
+        return node;
+    }
+
+    /// <summary>
+    /// Ensures that the chain executed this operation, so that a failure can
+    /// never be ignored.
+    /// </summary>
+    /// <param name="executed">The result of the chain's method.</param>
+    /// <exception cref="InvalidOperationException">not executed</exception>
+    protected void EnsureExecuted(bool executed)
+    {
+        if (!executed)
+        {
+            throw new InvalidOperationException(
+                "Operation not applicable: " + ToString());
+        }
     }
 
     /// <summary>
@@ -212,17 +277,21 @@ public abstract partial class CharChainOperation(OperationType type) :
         if (tag.Length == 0) return "v0";
 
         // if tag does not end with a digit, return it
-        if (tag[^1] < '0' || tag[^1] > '9') return tag;
+        if (!char.IsAsciiDigit(tag[^1])) return tag;
 
         // parse the number represented by the last digit(s) in tag
         // and increment it
         int i = tag.Length - 1;
-        while (i >= 0 && tag[i] >= '0' && tag[i] <= '9') i--;
-        int next = int.Parse(tag[(i + 1)..], CultureInfo.InvariantCulture) + 1;
+        while (i >= 0 && char.IsAsciiDigit(tag[i])) i--;
 
-        // if next is lower than max, set it to max + 1
-        int max = context.GetMaxTagNumber();
-        if (next <= max) next = max + 1;
+        // if next is lower than max, or the number is too big, set it to
+        // max + 1
+        int next = context.GetMaxTagNumber() + 1;
+        if (ChainOperationContext<char>.TryGetTagNumber(tag, out int n) &&
+            n + 1 > next)
+        {
+            next = n + 1;
+        }
 
         return tag[..(i + 1)] + next;
     }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 
@@ -40,6 +41,10 @@ public class Chain<T>
     /// <summary>
     /// Gets or sets the links connecting nodes in this chain.
     /// </summary>
+    /// <remarks>These links are indexed by their version tag. Links can be
+    /// freely added to or removed from this list, but replacing a link inside
+    /// it, or changing the tag of a link already in it, is not supported.
+    /// </remarks>
     protected List<ChainLink<T>> _links = [];
 
     /// <summary>
@@ -100,6 +105,214 @@ public class Chain<T>
             return Interlocked.Increment(ref _maxId);
         }
     }
+
+    // ensure that the specified ID will not be assigned to a new node
+    private void ReserveId(int id)
+    {
+        lock (_locker)
+        {
+            if (id > _maxId) _maxId = id;
+        }
+    }
+    #endregion
+
+    #region Lookup
+    // Each version has its own links, so the links are indexed by version tag
+    // to avoid scanning those of all the other versions. The index is updated
+    // when it is read: the links added since the last time are indexed, and
+    // if any was removed without using RemoveLink(s) it is built again. So,
+    // code adding links does not have to care about it.
+    private readonly Dictionary<string, List<ChainLink<T>>> _linkIndex = [];
+    private List<ChainLink<T>>? _indexedList;
+    private ChainLink<T>? _lastIndexedLink;
+    private int _indexedCount;
+
+    private void ResetLinkIndex()
+    {
+        _linkIndex.Clear();
+        _indexedList = _links;
+        _lastIndexedLink = null;
+        _indexedCount = 0;
+    }
+
+    private void UpdateLinkIndex()
+    {
+        if (!ReferenceEquals(_indexedList, _links) ||
+            _links.Count < _indexedCount ||
+            (_indexedCount > 0 &&
+             !ReferenceEquals(_links[_indexedCount - 1], _lastIndexedLink)))
+        {
+            ResetLinkIndex();
+        }
+        if (_indexedCount == _links.Count) return;
+
+        for (; _indexedCount < _links.Count; _indexedCount++)
+        {
+            ChainLink<T> link = _links[_indexedCount];
+            if (!_linkIndex.TryGetValue(link.Tag,
+                out List<ChainLink<T>>? links))
+            {
+                links = [];
+                _linkIndex[link.Tag] = links;
+            }
+            links.Add(link);
+        }
+        _lastIndexedLink = _links[^1];
+    }
+
+    // get the links of a version, in their order. The list must not be
+    // changed by callers; links added later are not in it until the next call
+    private List<ChainLink<T>> GetLinks(string tag)
+    {
+        // the chain can be read by several threads
+        lock (_locker)
+        {
+            UpdateLinkIndex();
+            return _linkIndex.GetValueOrDefault(tag) ?? [];
+        }
+    }
+
+    // get the tags of all the links, in order of appearance
+    private List<string> GetLinkTags()
+    {
+        lock (_locker)
+        {
+            UpdateLinkIndex();
+            return [.. _linkIndex.Keys];
+        }
+    }
+
+    private void RemoveLink(ChainLink<T> link) => RemoveLinks([link]);
+
+    private void RemoveLinks(IEnumerable<ChainLink<T>> links)
+    {
+        HashSet<ChainLink<T>> removed = [.. links];
+        if (removed.Count == 0) return;
+
+        lock (_locker)
+        {
+            UpdateLinkIndex();
+
+            // go back to the first link to remove: usually these links are
+            // among the last ones, so that there is no need to scan them all
+            int start = _links.Count, found = 0;
+            while (start > 0 && found < removed.Count)
+            {
+                if (removed.Contains(_links[--start])) found++;
+            }
+            if (found == 0) return;
+
+            List<ChainLink<T>> kept = [.. _links.Skip(start)
+                .Where(l => !removed.Contains(l))];
+            _links.RemoveRange(start, _links.Count - start);
+            _links.AddRange(kept);
+
+            bool emptied = false;
+            foreach (string tag in removed.Select(l => l.Tag).Distinct())
+            {
+                if (!_linkIndex.TryGetValue(tag,
+                    out List<ChainLink<T>>? tagLinks))
+                {
+                    continue;
+                }
+                tagLinks.RemoveAll(removed.Contains);
+                emptied |= tagLinks.Count == 0;
+            }
+
+            // build the index again if a version has no more links, so that
+            // the tags are always in order of appearance
+            if (emptied)
+            {
+                ResetLinkIndex();
+            }
+            else
+            {
+                _indexedCount = _links.Count;
+                _lastIndexedLink = _links[^1];
+            }
+        }
+    }
+
+    // The lookups by node allow following a whole path by scanning the links
+    // of its version only once, rather than once per node. They are built when
+    // required and never stored, because the nodes of a link can be changed.
+
+    /// <summary>
+    /// Compares pairs of nodes by reference, like the equality operator does.
+    /// </summary>
+    private sealed class NodePairComparer :
+        IEqualityComparer<(ChainNode<T>?, ChainNode<T>?)>
+    {
+        public static readonly NodePairComparer Instance = new();
+
+        public bool Equals((ChainNode<T>?, ChainNode<T>?) x,
+            (ChainNode<T>?, ChainNode<T>?) y) =>
+            ReferenceEquals(x.Item1, y.Item1) &&
+            ReferenceEquals(x.Item2, y.Item2);
+
+        public int GetHashCode((ChainNode<T>?, ChainNode<T>?) pair) =>
+            HashCode.Combine(
+                RuntimeHelpers.GetHashCode(pair.Item1),
+                RuntimeHelpers.GetHashCode(pair.Item2));
+    }
+
+    /// <summary>
+    /// Gets the links of the specified version keyed by their source node.
+    /// When more links have the same source, the first one is used, just like
+    /// in <see cref="GetNextNode"/>. The head link is not included.
+    /// </summary>
+    private Dictionary<ChainNode<T>, ChainLink<T>> GetLinksBySource(string tag)
+    {
+        Dictionary<ChainNode<T>, ChainLink<T>> links =
+            new(ReferenceEqualityComparer.Instance);
+        foreach (ChainLink<T> link in GetLinks(tag))
+        {
+            if (link.Source != null)
+                links.TryAdd(link.Source, link);
+        }
+        return links;
+    }
+
+    /// <summary>
+    /// Gets the links of the specified version keyed by their target node.
+    /// When more links have the same target, the first one is used, just like
+    /// in <see cref="GetPreviousNode"/>. The tail link is not included.
+    /// </summary>
+    private Dictionary<ChainNode<T>, ChainLink<T>> GetLinksByTarget(string tag)
+    {
+        Dictionary<ChainNode<T>, ChainLink<T>> links =
+            new(ReferenceEqualityComparer.Instance);
+        foreach (ChainLink<T> link in GetLinks(tag))
+        {
+            if (link.Target != null)
+                links.TryAdd(link.Target, link);
+        }
+        return links;
+    }
+
+    /// <summary>
+    /// Gets the specified count of nodes starting from <paramref name="first"/>
+    /// in the specified version.
+    /// </summary>
+    /// <param name="tag">The version tag.</param>
+    /// <param name="first">The first node.</param>
+    /// <param name="count">The count of nodes.</param>
+    /// <returns>Nodes; they are less than <paramref name="count"/> when the
+    /// version ends before.</returns>
+    internal List<ChainNode<T>> GetNodeRun(string tag, ChainNode<T> first,
+        int count)
+    {
+        List<ChainNode<T>> nodes = [first];
+        if (count < 2) return nodes;
+
+        Dictionary<ChainNode<T>, ChainLink<T>> links = GetLinksBySource(tag);
+        while (nodes.Count < count &&
+            links.GetValueOrDefault(nodes[^1])?.Target is ChainNode<T> next)
+        {
+            nodes.Add(next);
+        }
+        return nodes;
+    }
     #endregion
 
     #region Navigation
@@ -114,7 +327,8 @@ public class Chain<T>
 
         return tag == null
             ? _nodes.Count
-            : _links.Count(l => l.Tag == tag) - 1;
+            // a version without links is empty or missing
+            : Math.Max(0, GetLinks(tag).Count - 1);
     }
 
     /// <summary>
@@ -124,7 +338,7 @@ public class Chain<T>
     /// <returns>Count.</returns>
     public int GetLinkCount(string? tag = null)
     {
-        return tag == null ? _links.Count : _links.Count(l => l.Tag == tag);
+        return tag == null ? _links.Count : GetLinks(tag).Count;
     }
 
     private static string GetTagPrefix(string tag)
@@ -161,7 +375,7 @@ public class Chain<T>
             // exclude empty tags
             .Where(t => t.Length > 0)];
 
-        foreach (ChainLink<T> link in _links) tags.Add(link.Tag);
+        foreach (string tag in GetLinkTags()) tags.Add(tag);
 
         // Sort by prefix (alphabetic part) then by the numeric suffix.
         // Example: v1, v2, v10, v11 -> ordered by numeric value 1,2,10,11
@@ -192,10 +406,13 @@ public class Chain<T>
         ArgumentOutOfRangeException.ThrowIfNegative(index);
 
         int i = 0;
-        foreach (ChainNode<T> node in EnumerateTagNodes(tag))
+        Dictionary<ChainNode<T>, ChainLink<T>> links = GetLinksBySource(tag);
+        ChainNode<T>? node = GetFirstNode(tag);
+        while (node != null)
         {
             if (i == index) return node;
             i++;
+            node = links.GetValueOrDefault(node)?.Target;
         }
         return null;
     }
@@ -213,7 +430,7 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(tag);
 
-        return _links.Exists(l => l.Tag == tag &&
+        return GetLinks(tag).Exists(l =>
                              (l.Source == node || l.Target == node));
     }
 
@@ -261,7 +478,7 @@ public class Chain<T>
 
         return _nodes.Count == 0
             ? null
-            : (_links.Find(l => l.Tag == tag && l.IsHead)?.Target);
+            : (GetLinks(tag).Find(l => l.IsHead)?.Target);
     }
 
     /// <summary>
@@ -276,7 +493,7 @@ public class Chain<T>
 
         return _nodes.Count == 0
             ? null
-            : (_links.Find(l => l.Tag == tag && l.IsTail)?.Source);
+            : (GetLinks(tag).Find(l => l.IsTail)?.Source);
     }
 
     /// <summary>
@@ -290,7 +507,7 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(tag);
         ArgumentNullException.ThrowIfNull(node);
 
-        return _links.Find(l => l.Tag == tag && l.Source == node)?.Target;
+        return GetLinks(tag).Find(l => l.Source == node)?.Target;
     }
 
     /// <summary>
@@ -304,7 +521,7 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(tag);
         ArgumentNullException.ThrowIfNull(node);
 
-        return _links.Find(l => l.Tag == tag && l.Target == node)?.Source;
+        return GetLinks(tag).Find(l => l.Target == node)?.Source;
     }
 
     /// <summary>
@@ -322,11 +539,14 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(refNode);
 
+        if (node == refNode) return true;
+
+        Dictionary<ChainNode<T>, ChainLink<T>> links = GetLinksBySource(tag);
         ChainNode<T>? n = node;
         while (n != null)
         {
             if (n == refNode) return true;
-            n = GetNextNode(tag, n);
+            n = links.GetValueOrDefault(n)?.Target;
         }
         return false;
     }
@@ -353,6 +573,7 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(refNode);
 
+        Dictionary<ChainNode<T>, ChainLink<T>> links = GetLinksByTarget(tag);
         ChainNode<T>? n = node;
         for (int distance = 0; n != null; distance++)
         {
@@ -362,7 +583,7 @@ public class Chain<T>
                 if (max > -1 && distance > max) return false;
                 return true;
             }
-            n = GetPreviousNode(tag, n);
+            n = links.GetValueOrDefault(n)?.Source;
         }
         return false;
     }
@@ -378,7 +599,7 @@ public class Chain<T>
     {
         if (node == null || !HasVersion(tag)) return null;
 
-        return _links.Find(l => l.Tag == tag && l.Target == node);
+        return GetLinks(tag).Find(l => l.Target == node);
     }
 
     /// <summary>
@@ -394,7 +615,7 @@ public class Chain<T>
 
         if (node == null || !HasVersion(tag)) return null;
 
-        return _links.Find(l => l.Tag == tag && l.Source == node);
+        return GetLinks(tag).Find(l => l.Source == node);
     }
 
     /// <summary>
@@ -410,7 +631,7 @@ public class Chain<T>
 
         if (link?.IsHead != false || !HasVersion(tag)) return null;
 
-        return _links.Find(l => l.Tag == tag && l.Target == link.Source);
+        return GetLinks(tag).Find(l => l.Target == link.Source);
     }
 
     /// <summary>
@@ -426,7 +647,7 @@ public class Chain<T>
 
         if (link?.IsTail != false || !HasVersion(tag)) return null;
 
-        return _links.Find(l => l.Tag == tag && l.Source == link.Target);
+        return GetLinks(tag).Find(l => l.Source == link.Target);
     }
 
     /// <summary>
@@ -451,11 +672,19 @@ public class Chain<T>
         // get the next nodes in order
         List<ChainNode<T>> nodes = first.SourceTag == tag || !source
             ? [first] : [];
-        ChainNode<T>? n = GetNextNode(tag, first);
+        Dictionary<ChainNode<T>, ChainLink<T>> links = GetLinksBySource(tag);
+        ChainNode<T>? n = links.GetValueOrDefault(first)?.Target;
+        int count = 1;
         while (n != null)
         {
+            // a path cannot have more nodes than those in the chain
+            if (++count > _nodes.Count)
+            {
+                throw new InvalidOperationException(
+                    $"Circular path in version {tag}");
+            }
             if (n.SourceTag == tag || !source) nodes.Add(n);
-            n = GetNextNode(tag, n);
+            n = links.GetValueOrDefault(n)?.Target;
         }
         return nodes;
     }
@@ -522,6 +751,14 @@ public class Chain<T>
 
         if (left == null || right == null) return false;
 
+        // the only node: -:A [A] A:-
+        if (left.IsHead && right.IsTail)
+        {
+            // an empty version has no links
+            if (tag == newTag) RemoveVersion(tag);
+            return true;
+        }
+
         // first node: (-:A [A] A:B) [B] B:-
         if (left.IsHead)
         {
@@ -534,8 +771,8 @@ public class Chain<T>
             // if new tag is the same as tag, delete the old head link
             if (tag == newTag)
             {
-                _links.Remove(left);
-                _links.Remove(right);
+                RemoveLink(left);
+                RemoveLink(right);
             }
 
             return true;
@@ -553,8 +790,8 @@ public class Chain<T>
             // if new tag is the same as tag, delete the old links
             if (tag == newTag)
             {
-                _links.Remove(right);
-                _links.Remove(left);
+                RemoveLink(right);
+                RemoveLink(left);
             }
 
             return true;
@@ -570,8 +807,8 @@ public class Chain<T>
         // if newTag is the same as tag, delete the old links
         if (tag == newTag)
         {
-            _links.Remove(left);
-            _links.Remove(right);
+            RemoveLink(left);
+            RemoveLink(right);
         }
 
         return true;
@@ -582,12 +819,13 @@ public class Chain<T>
     {
         if (start == end) return [];
 
+        Dictionary<ChainNode<T>, ChainLink<T>> nextLinks =
+            GetLinksBySource(tag);
         List<ChainLink<T>> links = [];
         ChainNode<T>? n = start;
         while (n != null)
         {
-            ChainLink<T>? link = GetNodeNextLink(tag, n);
-            if (link == null) break;
+            if (!nextLinks.TryGetValue(n, out ChainLink<T>? link)) break;
             links.Add(link);
             if (link.Target == end) break;
 
@@ -596,9 +834,21 @@ public class Chain<T>
         return links;
     }
 
+    // get the nodes from first to last, or null if last does not follow first
+    private List<ChainNode<T>>? GetRange(string tag, ChainNode<T> first,
+        ChainNode<T> last)
+    {
+        List<ChainNode<T>> nodes = [first];
+        foreach (ChainLink<T> link in GetLinksBetween(tag, first, last))
+        {
+            if (link.Target != null) nodes.Add(link.Target);
+        }
+        return nodes[^1] == last ? nodes : null;
+    }
+
     private ChainLink<T>? GetTailLink(string tag)
     {
-        return _links.Find(l => l.Tag == tag && l.IsTail);
+        return GetLinks(tag).Find(l => l.IsTail);
     }
 
     /// <summary>
@@ -620,136 +870,46 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(firstNode);
         ArgumentNullException.ThrowIfNull(lastNode);
 
-        // nope if firstNode and lastNode are not in nodes
-        if (!_nodes.Contains(firstNode) || !_nodes.Contains(lastNode))
-            return false;
-
+        // any node in a version has a link at its left and another at its
+        // right: when it is at an edge, this is a head or tail link
         ChainLink<T>? left = GetNodePreviousLink(tag, firstNode);
         ChainLink<T>? right = GetNodeNextLink(tag, lastNode);
+        if (left == null || right == null) return false;
 
-        List<ChainLink<T>> links;
-
-        // if deleting all nodes, just remove all the links from the version
-        if ((left?.IsHead == true || left == null) && (right?.IsTail == true || right == null))
+        // get the inner links; nope if last does not follow first
+        List<ChainLink<T>> links = GetLinksBetween(tag, firstNode, lastNode);
+        if (firstNode != lastNode &&
+            (links.Count == 0 || links[^1].Target != lastNode))
         {
-            if (tag == newTag)
-            {
-                _links.RemoveAll(l => l.Tag == tag);
-            }
-            else
-            {
-                // Don't copy any links to the new version
-            }
+            return false;
+        }
+
+        // if deleting all nodes, just remove all the links from the version,
+        // or do not copy any link to the new version
+        if (left.IsHead && right.IsTail)
+        {
+            if (tag == newTag) RemoveVersion(tag);
             return true;
         }
 
-        // corner case: first nodes through the middle (no left link but right
-        // exists): (-:A [A] A:B [B] B:C) [C] C:D [D] D:-
-        if (left == null && right != null)
-        {
-            // get all links between firstNode and lastNode
-            links = GetLinksBetween(tag, firstNode, lastNode);
-            AddVersion(tag, newTag, [.. links]);
+        // -:A [A] (A:B [B] B:C [C] C:D) [D] D:-
+        // =>
+        // -:A [A] A:D* [D] D:- (old: A:B, B:C, C:D)
+        // A is missing when deleting from the first node, and D is missing
+        // when deleting up to the last one: so, A:D* is a head or tail link
+        links.Add(left);
+        links.Add(right);
 
-            // add new head link
-            _links.Add(new ChainLink<T>(newTag, null, right.Target));
-
-            // if new tag is the same as tag, delete the old links
-            if (tag == newTag)
-            {
-                foreach (ChainLink<T> l in links) _links.Remove(l);
-                // also remove the head link pointing to firstNode
-                ChainLink<T>? oldHead = _links.Find(l => l.Tag == tag &&
-                    l.IsHead && l.Target == firstNode);
-                if (oldHead != null) _links.Remove(oldHead);
-            }
-
-            return true;
-        }
-
-        // corner case: middle through the last nodes (no right link but left
-        // exists): -:A [A] A:B [B] (B:C [C] C:D [D] D:-)
-        if (left != null && right == null)
-        {
-            // get all links between firstNode and lastNode
-            links = GetLinksBetween(tag, firstNode, lastNode);
-            if (left != null) links.Add(left);
-            AddVersion(tag, newTag, [.. links]);
-
-            // add new tail link
-            _links.Add(new ChainLink<T>(newTag, left!.Source, null));
-
-            // if new tag is the same as tag, delete the old links
-            if (tag == newTag)
-            {
-                foreach (ChainLink<T> l in links) _links.Remove(l);
-                // also remove the tail link from lastNode
-                ChainLink<T>? oldTail = _links.Find(l => l.Tag == tag &&
-                    l.IsTail && l.Source == lastNode);
-                if (oldTail != null) _links.Remove(oldTail);
-            }
-
-            return true;
-        }
-
-        // first nodes: (-:A [A] A:B [B] B:C) [C] C:-
-        if (left?.IsHead == true)
-        {
-            // copy the source state into a new one excluding
-            // left + right + inner links
-            links = GetLinksBetween(tag, firstNode, lastNode);
-            links.Add(left);
-            links.Add(right!);
-            AddVersion(tag, newTag, [.. links]);
-
-            // add new head link
-            _links.Add(new ChainLink<T>(newTag, null, right!.Target));
-
-            // if new tag is the same as tag, delete the old links
-            if (tag == newTag)
-            {
-                foreach (ChainLink<T> l in links) _links.Remove(l);
-            }
-
-            return true;
-        }
-
-        // last nodes: -:A [A] (A:B [B] B:C [C] C:-)
-        if (right?.IsTail == true)
-        {
-            // copy the source state into a new one excluding left + inner
-            // links + the old tail link (C:-), replaced by the new one
-            links = GetLinksBetween(tag, firstNode, lastNode);
-            links.Add(left!);
-            links.Add(right);
-            AddVersion(tag, newTag, [.. links]);
-
-            // add new tail link
-            _links.Add(new ChainLink<T>(newTag, left!.Source, null));
-
-            // if new tag is the same as tag, delete the old links
-            if (tag == newTag)
-            {
-                foreach (ChainLink<T> l in links) _links.Remove(l);
-            }
-
-            return true;
-        }
-
-        // inner nodes: -:A [A] (A:B [B] B:C) [C] C:-
         // copy the source state into a new one excluding left+right+inner links
-        links = GetLinksBetween(tag, firstNode, lastNode);
-        links.Add(left!);
-        links.Add(right!);
         AddVersion(tag, newTag, [.. links]);
 
-        // add new link A:C
-        _links.Add(new ChainLink<T>(newTag, left!.Source, right!.Target));
+        // add the new link
+        _links.Add(new ChainLink<T>(newTag, left.Source, right.Target));
 
         // if new tag is the same as tag, delete the old links
         if (tag == newTag)
         {
-            foreach (ChainLink<T> l in links) _links.Remove(l);
+            RemoveLinks(links);
         }
 
         return true;
@@ -770,6 +930,7 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(sourceTag);
 
         if (node.Id == 0) node.Id = GetNextId();
+        else ReserveId(node.Id);
         if (node.SourceTag.Length == 0) node.SourceTag = sourceTag;
     }
 
@@ -784,6 +945,9 @@ public class Chain<T>
     {
         ArgumentNullException.ThrowIfNull(nodes);
         ArgumentNullException.ThrowIfNull(sourceTag);
+
+        // the IDs already set must not be assigned to other nodes
+        foreach (ChainNode<T> node in nodes) ReserveId(node.Id);
 
         foreach (ChainNode<T> node in nodes.Where(n => n.Id == 0))
         {
@@ -848,7 +1012,7 @@ public class Chain<T>
             _links.Add(new ChainLink<T>(newTag, newNode, refNode));
 
             // if newTag is the same as tag, delete the old link
-            if (tag == newTag) _links.Remove(link);
+            if (tag == newTag) RemoveLink(link);
 
             return true;
         }
@@ -869,7 +1033,7 @@ public class Chain<T>
             _links.Add(new ChainLink<T>(newTag, newNode, refNode));
 
             // if newTag is the same as tag, delete the old link
-            if (tag == newTag) _links.Remove(link);
+            if (tag == newTag) RemoveLink(link);
 
             return true;
         }
@@ -888,7 +1052,7 @@ public class Chain<T>
         _links.Add(new ChainLink<T>(newTag, newNode, refNode));
 
         // if newTag is the same as tag, delete the old link
-        if (tag == newTag) _links.Remove(link);
+        if (tag == newTag) RemoveLink(link);
 
         return true;
     }
@@ -947,7 +1111,7 @@ public class Chain<T>
             _links.Add(new ChainLink<T>(newTag, newNode, link.Target));
 
             // if newTag is the same as tag, delete the old link
-            if (tag == newTag) _links.Remove(link);
+            if (tag == newTag) RemoveLink(link);
 
             return true;
         }
@@ -966,7 +1130,7 @@ public class Chain<T>
         _links.Add(new ChainLink<T>(newTag, newNode, link.Target));
 
         // if newTag is the same as tag, delete the old link
-        if (tag == newTag) _links.Remove(link);
+        if (tag == newTag) RemoveLink(link);
 
         return true;
     }
@@ -998,6 +1162,13 @@ public class Chain<T>
         ChainLink<T>? link = GetNodePreviousLink(tag, refNode);
         if (link == null) return false;
 
+        // if nothing to insert, just copy the version
+        if (newNodes.Count == 0)
+        {
+            AddVersion(tag, newTag);
+            return true;
+        }
+
         // supply IDs to newNodes if they do not have one
         SupplyNodeMetadata(newNodes, newTag);
         // add nodes
@@ -1021,7 +1192,7 @@ public class Chain<T>
             _links.Add(new ChainLink<T>(newTag, newNodes[^1], refNode));
 
             // if newTag is the same as tag, delete the old head link
-            if (tag == newTag) _links.Remove(link);
+            if (tag == newTag) RemoveLink(link);
 
             return true;
         }
@@ -1042,7 +1213,7 @@ public class Chain<T>
             _links.Add(new ChainLink<T>(newTag, newNodes[^1], refNode));
 
             // if newTag is the same as tag, delete the old tail link
-            if (tag == newTag) _links.Remove(link);
+            if (tag == newTag) RemoveLink(link);
 
             return true;
         }
@@ -1061,7 +1232,7 @@ public class Chain<T>
         _links.Add(new ChainLink<T>(newTag, newNodes[^1], refNode));
 
         // if newTag is the same as tag, delete the old link
-        if (tag == newTag) _links.Remove(link);
+        if (tag == newTag) RemoveLink(link);
 
         return true;
     }
@@ -1092,6 +1263,13 @@ public class Chain<T>
         // get the link connecting the reference node to the next node
         ChainLink<T>? link = GetNodeNextLink(tag, refNode);
         if (link == null) return false;
+
+        // if nothing to insert, just copy the version
+        if (newNodes.Count == 0)
+        {
+            AddVersion(tag, newTag);
+            return true;
+        }
 
         // insert [X] X:Y [Y] after tail = append (which adds the nodes and
         // the links between them: adding them here too would duplicate them)
@@ -1124,7 +1302,7 @@ public class Chain<T>
             _links.Add(new ChainLink<T>(newTag, newNodes[^1], link.Target));
 
             // if newTag is the same as tag, delete the old link
-            if (tag == newTag) _links.Remove(link);
+            if (tag == newTag) RemoveLink(link);
 
             return true;
         }
@@ -1143,7 +1321,7 @@ public class Chain<T>
         _links.Add(new ChainLink<T>(newTag, newNodes[^1], link.Target));
 
         // if newTag is the same as tag, delete the old link
-        if (tag == newTag) _links.Remove(link);
+        if (tag == newTag) RemoveLink(link);
 
         return true;
     }
@@ -1166,35 +1344,21 @@ public class Chain<T>
         // supply ID to newNode if it does not have one
         SupplyNodeMetadata(newNode, newTag);
 
-        // if adding to an empty version, add node and edges
-        if (_nodes.Count == 0)
-        {
-            _nodes.Add(newNode);
-            // head
-            _links.Add(new ChainLink<T>(newTag, null, newNode));
-            // tail
-            _links.Add(new ChainLink<T>(newTag, newNode, null));
-            return;
-        }
-
         // copy the source state into a new one except for tail link
-        AddVersion(tag, newTag, GetTailLink(tag));
+        ChainLink<T>? oldTail = GetTailLink(tag);
+        AddVersion(tag, newTag, oldTail);
 
         // append D:
         // [A] A:B [B] B:C [C]
         // =>
         // [A] A:B [B] B:C [C] C:D* [D]
 
-        // append after last node
-        ChainNode<T>? last = GetLastNode(tag);
-        if (last != null) _links.Add(new ChainLink<T>(newTag, last, newNode));
+        // append after last node; if there is none, the version is empty
+        // and this is its head link
+        _links.Add(new ChainLink<T>(newTag, oldTail?.Source, newNode));
 
         // if newTag is the same as tag, remove the old tail link
-        if (tag == newTag)
-        {
-            ChainLink<T>? oldTail = _links.Find(l => l.Tag == tag && l.IsTail);
-            if (oldTail != null) _links.Remove(oldTail);
-        }
+        if (tag == newTag && oldTail != null) RemoveLink(oldTail);
 
         // add new tail link
         _links.Add(new ChainLink<T>(newTag, newNode, null));
@@ -1224,36 +1388,19 @@ public class Chain<T>
         // add links between new nodes
         _links.AddRange(BuildLinksFrom(newTag, nodes));
 
-        // if adding to an empty version, add node and edges
-        if (_nodes.Count == 0)
-        {
-            _nodes.AddRange(nodes);
-            // head
-            _links.Add(new ChainLink<T>(newTag, null, nodes[0]));
-            // tail
-            _links.Add(new ChainLink<T>(newTag, nodes[^1], null));
-            return;
-        }
-
         // copy the source state into a new one except for tail link
-        AddVersion(tag, newTag, GetTailLink(tag));
+        ChainLink<T>? oldTail = GetTailLink(tag);
+        AddVersion(tag, newTag, oldTail);
 
-        // append after last node
-        if (_nodes.Count > 0)
-        {
-            ChainNode<T>? last = GetLastNode(tag);
-            if (last != null) _links.Add(new ChainLink<T>(newTag, last, nodes[0]));
-        }
+        // append after last node; if there is none, the version is empty
+        // and this is its head link
+        _links.Add(new ChainLink<T>(newTag, oldTail?.Source, nodes[0]));
 
         // add new tail link
         _links.Add(new ChainLink<T>(newTag, nodes[^1], null));
 
         // if newTag is the same as tag, remove the old tail link
-        if (tag == newTag)
-        {
-            ChainLink<T>? oldTail = _links.Find(l => l.Tag == tag && l.IsTail);
-            if (oldTail != null) _links.Remove(oldTail);
-        }
+        if (tag == newTag && oldTail != null) RemoveLink(oldTail);
 
         _nodes.AddRange(nodes);
     }
@@ -1273,7 +1420,7 @@ public class Chain<T>
         AppendRange("", "v0", nodes);
         lock (_locker)
         {
-            _maxId = nodes.Max(n => n.Id);
+            _maxId = nodes.Count == 0 ? 0 : nodes.Max(n => n.Id);
         }
     }
     #endregion
@@ -1422,6 +1569,10 @@ public class Chain<T>
             (firstNode, lastNode) = (lastNode, firstNode);
         }
 
+        // nope if not a range, or if ref node is inside it
+        if (GetRange(tag, firstNode, lastNode)?.Contains(refNode) != false)
+            return false;
+
         // get links before firstNode and after lastNode
         ChainLink<T>? left = GetNodePreviousLink(tag, firstNode);
         ChainLink<T>? right = GetNodeNextLink(tag, lastNode);
@@ -1484,9 +1635,9 @@ public class Chain<T>
         // if newTag is the same as tag, delete the old links
         if (tag == newTag)
         {
-            _links.Remove(left);
-            _links.Remove(right);
-            _links.Remove(refLeft);
+            RemoveLink(left);
+            RemoveLink(right);
+            RemoveLink(refLeft);
         }
 
         return true;
@@ -1519,6 +1670,10 @@ public class Chain<T>
         {
             (firstNode, lastNode) = (lastNode, firstNode);
         }
+
+        // nope if not a range, or if ref node is inside it
+        if (GetRange(tag, firstNode, lastNode)?.Contains(refNode) != false)
+            return false;
 
         // get links before firstNode and after lastNode
         ChainLink<T>? left = GetNodePreviousLink(tag, firstNode);
@@ -1582,9 +1737,9 @@ public class Chain<T>
         // if newTag is the same as tag, delete the old links
         if (tag == newTag)
         {
-            _links.Remove(left);
-            _links.Remove(right);
-            _links.Remove(refRight);
+            RemoveLink(left);
+            RemoveLink(right);
+            RemoveLink(refRight);
         }
 
         return true;
@@ -1663,10 +1818,10 @@ public class Chain<T>
         // if newTag is the same as tag, delete the old links
         if (tag == newTag)
         {
-            _links.Remove(left1);
-            _links.Remove(right1);
-            _links.Remove(left2);
-            _links.Remove(right2);
+            RemoveLink(left1);
+            RemoveLink(right1);
+            RemoveLink(left2);
+            RemoveLink(right2);
         }
 
         return true;
@@ -1699,8 +1854,14 @@ public class Chain<T>
         ArgumentNullException.ThrowIfNull(last1Node);
         ArgumentNullException.ThrowIfNull(last2Node);
 
-        // nope the two sequences are equal
-        if (first1Node == first2Node && last1Node == last2Node) return false;
+        // nope if any of the sequences is not a range, or if they overlap
+        List<ChainNode<T>>? range1 = GetRange(tag, first1Node, last1Node);
+        List<ChainNode<T>>? range2 = GetRange(tag, first2Node, last2Node);
+        if (range1 == null || range2 == null ||
+            range1.Intersect(range2).Any())
+        {
+            return false;
+        }
 
         // if sequence 2 is before sequence 1, swap them
         if (IsNodeAfter(tag, last1Node, first2Node))
@@ -1754,10 +1915,10 @@ public class Chain<T>
         // if newTag is the same as tag, delete the old links
         if (tag == newTag)
         {
-            _links.Remove(left1);
-            _links.Remove(right1);
-            _links.Remove(left2);
-            _links.Remove(right2);
+            RemoveLink(left1);
+            RemoveLink(right1);
+            RemoveLink(left2);
+            RemoveLink(right2);
         }
 
         return true;
@@ -1784,20 +1945,20 @@ public class Chain<T>
         if (tag == newTag) return;
 
         // clone all the links of the specified tag into newTag
-        List<ChainLink<T>> newLinks = _links
-            .Where(l => l.Tag == tag && !excludedLinks.Contains(l))
+        HashSet<ChainLink<T>?> excluded = [.. excludedLinks];
+        List<ChainLink<T>> newLinks = GetLinks(tag)
+            .Where(l => !excluded.Contains(l))
             .Select(l => new ChainLink<T>(newTag, l.Source, l.Target))
             .ToList();
 
         // add newLinks unless there is a link with the same tag and nodes
+        HashSet<(ChainNode<T>?, ChainNode<T>?)> existing =
+            new(NodePairComparer.Instance);
+        foreach (ChainLink<T> link in GetLinks(newTag))
+            existing.Add((link.Source, link.Target));
         foreach (ChainLink<T> link in newLinks)
         {
-            if (!_links.Exists(l => l.Tag == newTag &&
-                                    l.Source == link.Source &&
-                                    l.Target == link.Target))
-            {
-                _links.Add(link);
-            }
+            if (existing.Add((link.Source, link.Target))) _links.Add(link);
         }
     }
 
@@ -1807,7 +1968,9 @@ public class Chain<T>
     /// <param name="tag">The version tag.</param>
     public void RemoveVersion(string tag)
     {
-        _links.RemoveAll(l => l.Tag == tag);
+        ArgumentNullException.ThrowIfNull(tag);
+
+        RemoveLinks(GetLinks(tag));
     }
 
     /// <summary>
@@ -1818,7 +1981,7 @@ public class Chain<T>
     /// </returns>
     public bool HasVersion(string tag)
     {
-        return _links.Exists(l => l.Tag == tag);
+        return GetLinks(tag).Count > 0;
     }
     #endregion
 

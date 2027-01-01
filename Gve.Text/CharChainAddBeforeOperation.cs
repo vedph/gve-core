@@ -52,25 +52,18 @@ public sealed class CharChainAddBeforeOperation : CharChainOperation
             context.UpdateTraceFeatures(f, inputTag, nodes[0]);
         }
 
-        // apply to single node or range
-        if (Value.Length == 1)
-        {
-            context.Chain.InsertBefore(inputTag, outputTag, nodes[0],
-                GetNodesFrom(Value)[0]);
-        }
-        else
-        {
-            context.Chain.InsertRangeBefore(inputTag, outputTag, nodes[0],
-                GetNodesFrom(Value));
-        }
+        // insert the new nodes
+        List<ChainNode<char>> addedNodes = GetNodesFrom(Value);
+        EnsureExecuted(context.Chain.InsertRangeBefore(inputTag, outputTag,
+            nodes[0], addedNodes));
 
-        // get added nodes and add to each an opid feature with the value
-        // equal to the ID of this operation
-        IList<ChainNode<char>> addedNodes = context.Chain.GetTagNodes(
-            outputTag, true);
-        context.UpdateFeatures(
-            [new OperationFeature(OPID_KEY, Id, FeatureSetPolicy.Single)],
-            outputTag, addedNodes);
+        // add to each added node an opid feature with the value equal to the
+        // ID of this operation. Do not get these nodes from the output
+        // version, as when changed in place it might include other nodes
+        // having it as their source
+        OperationFeature opId = new(OPID_KEY, Id, FeatureSetPolicy.Single);
+        foreach (ChainNode<char> node in addedNodes)
+            context.UpdateNodeFeatures(opId, outputTag, node);
 
         // update context metadata (target nodes are the added nodes)
         UpdateContext(context, inputTag, outputTag, nodes, addedNodes);

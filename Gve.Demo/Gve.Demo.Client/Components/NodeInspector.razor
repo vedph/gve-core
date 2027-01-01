@@ -1,0 +1,65 @@
+@using Gve.Demo.Client.Services
+@using Gve.Text
+
+@if (_node != null && Result != null)
+{
+    <aside aria-label="Selected node">
+        <header>
+            <span class="glyph">@CharLabel.Get(_node.Data)</span>
+            <div>
+                <strong>node #@_node.Id</strong>
+                <div class="muted">
+                    U+@(((int)_node.Data).ToString("X4")), added by @_node.SourceTag
+                </div>
+            </div>
+            <button type="button" title="close" aria-label="close"
+                    @onclick="@(() => NodeIdChanged.InvokeAsync(null))">
+                <RadzenIcon Icon="close" />
+            </button>
+        </header>
+
+        <h3>versions with this node</h3>
+        <p>@(_versions.Length > 0 ? _versions : "none")</p>
+
+        <h3>links</h3>
+        <table>
+            @foreach (ChainEdge e in _incoming)
+            {
+                <tr>
+                    <td>@NodeLink(e.SourceId, "start")</td>
+                    <td>→ this</td>
+                    <td>@Result.GetTagRanges(e.Tags)</td>
+                </tr>
+            }
+            @foreach (ChainEdge e in _outgoing)
+            {
+                <tr>
+                    <td>this →</td>
+                    <td>@NodeLink(e.TargetId, "end")</td>
+                    <td>@Result.GetTagRanges(e.Tags)</td>
+                </tr>
+            }
+        </table>
+
+        <h3>operations on this node</h3>
+        @if (_steps.Count == 0)
+        {
+            <p class="muted">none</p>
+        }
+        @foreach (SnapshotStep s in _steps)
+        {
+            <button type="button" class="step @(s.OutputTag == ActiveTag ? "active" : "")"
+                    title="@s.Operation"
+                    @onclick="@(() => TagSelected.InvokeAsync(s.OutputTag))">
+                <b>@s.InputTag → @s.OutputTag</b> @s.Type
+            </button>
+        }
+
+        <h3>features in @(ActiveTag ?? "-")</h3>
+        @if (_features.Count == 0)
+        {
+            <p class="muted">none</p>
+        }
+        <FeatureList Features="@_features" />
+    </aside>
+}

@@ -32,13 +32,6 @@ public sealed class CharChainMoveAfterOperation : CharChainOperation,
     {
     }
 
-    private ChainNode<char> GetToNode(Chain<char> chain, string tag)
-    {
-        return FindNode(chain, To, ToAsIndex, tag) ??
-            throw new InvalidOperationException(
-            "Node not found for the specified TO: " + ToString());
-    }
-
     /// <summary>
     /// Executes this operation on the specified context.
     /// </summary>
@@ -56,7 +49,8 @@ public sealed class CharChainMoveAfterOperation : CharChainOperation,
         IList<ChainNode<char>> nodes = GetReferenceNodes(context.Chain, inputTag);
 
         // get to node
-        ChainNode<char> toNode = GetToNode(context.Chain, inputTag);
+        ChainNode<char> toNode = GetToNode(context.Chain, inputTag, To,
+            ToAsIndex, nodes);
 
         // add trace features before moving the input segment
         AddNodeTraceFeatures(inputTag, outputTag, false, nodes, context);
@@ -69,15 +63,10 @@ public sealed class CharChainMoveAfterOperation : CharChainOperation,
         }
 
         // apply to single node or range
-        if (nodes.Count > 1)
-        {
-            context.Chain.MoveRangeAfter(inputTag, outputTag, nodes[0], nodes[^1],
-                toNode);
-        }
-        else
-        {
-            context.Chain.MoveAfter(inputTag, outputTag, nodes[0], toNode);
-        }
+        EnsureExecuted(nodes.Count > 1
+            ? context.Chain.MoveRangeAfter(inputTag, outputTag, nodes[0],
+                nodes[^1], toNode)
+            : context.Chain.MoveAfter(inputTag, outputTag, nodes[0], toNode));
 
         // update context metadata
         UpdateContext(context, inputTag, outputTag, nodes, nodes);

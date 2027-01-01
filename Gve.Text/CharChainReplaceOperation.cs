@@ -36,40 +36,18 @@ public sealed class CharChainReplaceOperation : CharChainOperation
         // add trace features to nodes before executing the operation
         AddNodeTraceFeatures(inputTag, outputTag, false, nodes, context);
 
-        // apply to single node or range
-        if (nodes.Count > 1)
-        {
-            context.Chain.ReplaceRange(inputTag, outputTag, nodes[0], nodes[^1],
-                GetNodesFrom(Value ?? ""));
-        }
-        else
-        {
-            if (string.IsNullOrEmpty(Value))
-            {
-                context.Chain.Delete(inputTag, outputTag, nodes[0]);
-            }
-            else
-            {
-                if (Value.Length == 1)
-                {
-                    context.Chain.Replace(inputTag, outputTag, nodes[0],
-                        GetNodesFrom(Value)[0]);
-                }
-                else
-                {
-                    context.Chain.ReplaceRange(inputTag, outputTag,
-                        nodes[0], nodes[0], GetNodesFrom(Value));
-                }
-            }
-        }
+        // replace nodes (replacing with nothing is deleting)
+        List<ChainNode<char>> addedNodes = GetNodesFrom(Value ?? "");
+        EnsureExecuted(context.Chain.ReplaceRange(inputTag, outputTag,
+            nodes[0], nodes[^1], addedNodes));
 
-        // get added nodes and add to each an opid feature with the value
-        // equal to the ID of this operation
-        IList<ChainNode<char>> addedNodes = context.Chain.GetTagNodes(
-            outputTag, true);
-        context.UpdateFeatures(
-            [new OperationFeature(OPID_KEY, Id, FeatureSetPolicy.Single)],
-            outputTag, addedNodes);
+        // add to each added node an opid feature with the value equal to the
+        // ID of this operation. Do not get these nodes from the output
+        // version, as when changed in place it might include other nodes
+        // having it as their source
+        OperationFeature opId = new(OPID_KEY, Id, FeatureSetPolicy.Single);
+        foreach (ChainNode<char> node in addedNodes)
+            context.UpdateNodeFeatures(opId, outputTag, node);
 
         // update context metadata
         UpdateContext(context, inputTag, outputTag, nodes, addedNodes);

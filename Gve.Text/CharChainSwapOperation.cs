@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -57,22 +58,24 @@ public sealed class CharChainSwapOperation : CharChainOperation,
         // get to target nodes
         IList<ChainNode<char>> toNodes = GetReferenceNodes(context.Chain, inputTag,
             To, ToRun, ToAsIndex);
+        if (nodes.Intersect(toNodes).Any())
+        {
+            throw new InvalidOperationException(
+                "The swapped texts overlap: " + ToString());
+        }
 
         // add trace features to segments before execution
         AddNodeTraceFeatures(inputTag, outputTag, false, nodes, context);
         AddNodeTraceFeatures(inputTag, outputTag, false, toNodes, context, true);
 
-        context.Chain.SwapRanges(inputTag, outputTag,
+        EnsureExecuted(context.Chain.SwapRanges(inputTag, outputTag,
             nodes[0], nodes[^1],
-            toNodes[0], toNodes[^1]);
+            toNodes[0], toNodes[^1]));
 
-        // update context metadata
-        List<ChainNode<char>> targetNodes = [];
-        targetNodes.AddRange(GetReferenceNodes(context.Chain, inputTag));
-        targetNodes.AddRange(GetReferenceNodes(context.Chain, inputTag, To, ToRun,
-            ToAsIndex));
-
-        UpdateContext(context, inputTag, outputTag, nodes, targetNodes);
+        // update context metadata. The target nodes must not be searched
+        // again, as their indexes change when swapping in place
+        UpdateContext(context, inputTag, outputTag, nodes,
+            [.. nodes, .. toNodes]);
 
         // add trace features to segments after execution
         AddNodeTraceFeatures(inputTag, outputTag, true, nodes, context, true);

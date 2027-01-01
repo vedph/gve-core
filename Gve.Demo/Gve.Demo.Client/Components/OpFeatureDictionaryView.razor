@@ -1,25 +1,39 @@
-﻿<RadzenStack Orientation="Orientation.Horizontal" Gap="8px">
-    <RadzenDropDown Style="width: 6em" Data="@Tags" @bind-Value="@SelectedTag" TValue="string" />
-    @if (SelectedTag != null)
-    {
-        <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="clear" Click="@(() => ClearFeatures())" />
-    }
-</RadzenStack>
-@if (TagFeatures.Count > 0)
-{
-    <ul style="column-width: 16rem; column-gap: 1.5rem; list-style: none; padding: 0; margin-top: 0.5rem;">
-        @foreach (var kvp in TagFeatures)
-        {
-            <li style="break-inside: avoid; margin-bottom: 0.4rem;">
-                <strong>@kvp.Key</strong>
-                <span style="color:darkgreen;font-weight:bold">@GetNodeLabel(kvp.Key)</span>
-                <ul>
-                    @foreach (var f in kvp.Value)
-                    {
-                        <li><span style="@(f.Name.StartsWith('$')? "color:orange" : "")">@f.Name</span> : @f.Value</li>
-                    }
-                </ul>
-            </li>
-        }
-    </ul>
+﻿@using Gve.Demo.Client.Services
+@using Gve.Text
+
+@{
+    List<(ChainNode<char>, List<OperationFeature>)> groups = GetGroups();
 }
+<div class="bar">
+    <label>
+        filter
+        <input type="search" @bind="_filter" @bind:event="oninput"
+               placeholder="name or value" />
+    </label>
+    <label>
+        <input type="checkbox" @bind="_showTrace" />
+        system features ($…, opid, del)
+    </label>
+    <span>@groups.Count nodes with features in @Version?.Tag</span>
+</div>
+
+@if (groups.Count == 0)
+{
+    <p class="empty">No node features to show for this version.</p>
+}
+<ul class="nodes">
+    @foreach ((ChainNode<char> node, List<OperationFeature> features) in groups)
+    {
+        <li @key="node.Id">
+            <button type="button" title="inspect this node"
+                    @onclick="@(() => NodeSelected.InvokeAsync(node.Id))">
+                <b>@CharLabel.Get(node.Data)</b> #@node.Id
+            </button>
+            @if (Version?.NodeIds.Contains(node.Id) == false)
+            {
+                <em>not in text</em>
+            }
+            <FeatureList Features="@features" />
+        </li>
+    }
+</ul>

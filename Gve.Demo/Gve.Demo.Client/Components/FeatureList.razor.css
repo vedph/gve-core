@@ -1,0 +1,33 @@
+dl {
+    margin: 2px 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+    dl div {
+        overflow-wrap: anywhere;
+    }
+
+dt, dd {
+    display: inline;
+    margin: 0;
+}
+
+dt {
+    margin-right: 6px;
+    font-weight: 600;
+    color: #2b5c94;
+}
+
+.system dt {
+    color: #a05a00;
+}
+
+.version {
+    font-weight: 600;
+    color: #b3261e;
+}
+
+    .version dt {
+        color: inherit;
+    }

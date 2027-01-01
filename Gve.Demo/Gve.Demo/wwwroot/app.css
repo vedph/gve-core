@@ -82,3 +82,16 @@ h1:focus {
     .button-row * {
         flex: 0 0 auto;
     }
+
+.page-text {
+    max-width: 50rem;
+    padding: 1.25rem 1.5rem;
+}
+
+    .page-text h1 {
+        font-size: 1.75rem;
+    }
+
+    .page-text h2 {
+        font-size: 1.25rem;
+    }

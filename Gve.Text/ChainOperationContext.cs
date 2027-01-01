@@ -48,22 +48,25 @@ public class ChainOperationContext<T> : ChainOperationContextFeats
     public int GetMaxTagNumber()
     {
         int max = 0;
-        foreach (string tag in Chain.GetDistinctTags())
+        // also include the versions emptied by an operation, as these have
+        // no links
+        foreach (string tag in Chain.GetDistinctTags()
+            .Concat(Steps.Select(s => s.OutputTag)))
         {
-            // parse the tail of tag when ending with digits
-            int i = tag.Length - 1;
-            while (i >= 0 && char.IsDigit(tag[i]))
-            {
-                i--;
-            }
-            if (i < tag.Length - 1)
-            {
-                int n = int.Parse(tag[(i + 1)..], CultureInfo.InvariantCulture);
-                if (n > max) max = n;
-            }
+            if (TryGetTagNumber(tag, out int n) && n > max) max = n;
         }
 
         return max;
+    }
+
+    // get the number at the end of tag, if any and not too big for getting
+    // the next one
+    internal static bool TryGetTagNumber(string tag, out int number)
+    {
+        int i = tag.Length;
+        while (i > 0 && char.IsAsciiDigit(tag[i - 1])) i--;
+        return int.TryParse(tag.AsSpan(i), NumberStyles.None,
+            CultureInfo.InvariantCulture, out number) && number < int.MaxValue;
     }
 
     /// <summary>
@@ -104,7 +107,7 @@ public class ChainOperationContext<T> : ChainOperationContextFeats
         // tag equal to tag, sorted by operation ID and node ordinal
         string prefix = tag + "_";
         Dictionary<Tuple<string, int>, ChainNode<T>> nodes = [];
-        foreach (string key in NodeFeatures.Keys.Where(k => k.StartsWith(prefix)))
+        foreach (string key in NodeFeatures.Keys.Where(k => IsKeyOfTag(k, tag)))
         {
             OperationFeature? del = NodeFeatures[key].Find(
                 f => f.Name == OperationMetadata.DEL_KEY);

@@ -1,0 +1,14 @@
+.row-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+details {
+    margin-top: 6px;
+    font-size: 0.8125rem;
+}
+
+summary {
+    color: #43505f;
+}

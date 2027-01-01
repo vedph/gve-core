@@ -18,7 +18,6 @@
 		<PackageReference Include="bClipboard" />
 		<PackageReference Include="Radzen.Blazor" />
 		<PackageReference Include="HighlightBlazor" />
-		<PackageReference Include="Z.Blazor.Diagrams" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(Configuration)'=='Debug'">

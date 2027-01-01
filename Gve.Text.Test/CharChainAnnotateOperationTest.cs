@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace Gve.Text.Test;
@@ -282,5 +283,115 @@ public sealed class CharChainAnnotateOperationTest
         };
 
         Assert.Throws<InvalidOperationException>(() => annotateOp.Execute(context));
+    }
+
+    /// <summary>
+    /// Executes the operations in a limited time, so that an endless loop
+    /// makes the test fail rather than hang.
+    /// </summary>
+    private static async Task<ChainOperationContext<char>> ExecuteAsync(
+        string text, string operations)
+    {
+        ChainOperationContext<char> context = TestHelper.GetContext(text);
+        await Task.Run(() =>
+        {
+            foreach (CharChainOperation op in
+                CharChainOperation.ParseLines(operations))
+            {
+                op.Execute(context);
+            }
+        }).WaitAsync(TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken);
+        return context;
+    }
+
+    [Fact]
+    public async Task Execute_OnNodesReplacedInPlace_BacktracksToAncestor()
+    {
+        // v1=abcdeX, then changed in place into aYZdeX; bc is only in v0
+        ChainOperationContext<char> context = await ExecuteAsync("abcde",
+            "(v0:v1) 5+]X\n(v1:v1) 2x2=YZ\n(v1:v2) 2x2: [note=x]");
+
+        Assert.Equal("v2", context.LastTag);
+        Assert.Equal([2, 3], context.Steps[^1].RefNodeIds);
+        Assert.Equal("aYZdeX", context.Steps[^1].Result);
+        foreach (int id in new[] { 2, 3 })
+        {
+            Assert.Contains(context.GetNodeFeatures(id, "v2"),
+                f => f.Name == "note" && f.Value == "x");
+        }
+    }
+
+    [Theory]
+    // the range was replaced in place from the base text: no version has it
+    [InlineData("(v0:v0) 2x2=Y\n2x2: [note=x]")]
+    // the node never existed
+    [InlineData("(v0:v1) 5-\n(v1:v1) 2-\n99: [note=x]")]
+    // v1 was emptied in place
+    [InlineData("(v0:v1) 5-\n(v1:v1) 1x4=\"\"\n(v1:v3) 99: [note=x]")]
+    public async Task Execute_OnMissingNodesAfterInPlace_Throws(
+        string operations)
+    {
+        InvalidOperationException ex =
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => ExecuteAsync("abcde", operations));
+
+        // the error must come from the annotation, which is the last one
+        Assert.Contains("[note=x]", ex.Message);
+    }
+
+    [Theory]
+    // insert after a, whose next node is no more the annotated b
+    [InlineData("1+]Q", "aQXYde")]
+    // insert before d, whose previous node is no more the annotated c
+    [InlineData("4+[Q", "aXYQde")]
+    [InlineData("6-", "aYde")]
+    [InlineData("6x2=Z", "aZde")]
+    [InlineData("1<>5", "eXYda")]
+    [InlineData("5>]1", "aeXYd")]
+    [InlineData("1>[4", "XYade")]
+    public async Task Execute_OnReplacedText_NextOperationIsCorrect(
+        string operation, string expected)
+    {
+        // bc is replaced by XY (6, 7), and then annotated
+        ChainOperationContext<char> context = await ExecuteAsync("abcde",
+            $"2x2=XY\n2x2: [note=x]\n{operation}");
+
+        Assert.Equal(expected, context.Steps[^1].Result);
+        Assert.Equal("aXYde", context.Steps[^2].Result);
+        Assert.Equal([2, 3], context.Steps[^2].RefNodeIds);
+    }
+
+    [Fact]
+    public async Task Execute_OnReplacedText_OnlyInputLinksAreCopied()
+    {
+        ChainOperationContext<char> context = await ExecuteAsync("abcde",
+            "2x2=XY\n2x2: [note=x]");
+
+        Assert.Equal(context.Chain.GetLinkCount("v1"),
+            context.Chain.GetLinkCount("v2"));
+        Assert.False(context.Chain.IsNodeInVersion(
+            context.Chain.FindNode(2)!, "v2"));
+    }
+
+    [Theory]
+    // new version
+    [InlineData("(v1:v2) 2x9: [note=x]")]
+    // in place
+    [InlineData("(v1:v1) 2x9: [note=x]")]
+    [InlineData("(v1:v1) 99: [note=x]")]
+    [InlineData("(v1:v2) @4x3: [note=x]")]
+    public async Task Execute_Failed_ChainIsUnchanged(string operation)
+    {
+        ChainOperationContext<char> context = await ExecuteAsync("abcde",
+            "2x2=XY");
+        List<ChainLink<char>> links = [.. context.Chain.Links];
+
+        Assert.Throws<InvalidOperationException>(() => CharChainOperation
+            .ParseLines(operation)[0].Execute(context));
+
+        Assert.Equal(links, context.Chain.Links);
+        Assert.Equal("v1", context.LastTag);
+        Assert.Single(context.Steps);
     }
 }

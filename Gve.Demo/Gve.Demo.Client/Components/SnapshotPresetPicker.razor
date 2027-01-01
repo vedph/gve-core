@@ -1,20 +1,27 @@
 ﻿@using Gve.Demo.Client.Services
 
-<RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
-    <!-- selector -->
-    <RadzenDropDown Data="@Presets" @bind-Value=@SelectedPreset
-                    TextProperty="@nameof(SnapshotPreset.Name)" />
-    <!-- pick button -->
-    <RadzenButton ButtonStyle="ButtonStyle.Primary" Icon="check_circle"
-                  Click="@(() => PickPreset())"
-                  Disabled="@(SelectedPreset == null)" />
-</RadzenStack>
-@if (SelectedPreset != null)
-{
-    <RadzenCard Variant="Variant.Flat">
-        <RadzenStack Orientation="Orientation.Vertical">
-            <RadzenText TextStyle="TextStyle.H6">@SelectedPreset.Name</RadzenText>
+<div class="picker">
+    <div class="row-line">
+        <RadzenDropDown Data="@Presets" Value="@SelectedPreset"
+                        TValue="SnapshotPreset"
+                        ValueChanged="@((SnapshotPreset p) => PickPresetAsync(p))"
+                        TextProperty="@nameof(SnapshotPreset.Name)"
+                        Disabled="@Disabled" AllowFiltering="true"
+                        FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                        Placeholder="load a preset…" class="rz-w-100"
+                        title="Load a preset text with its operations" />
+        <RadzenButton Icon="restart_alt" ButtonStyle="ButtonStyle.Base"
+                      Variant="Variant.Flat" Size="ButtonSize.Small"
+                      title="Reload this preset, discarding changes"
+                      aria-label="reload preset"
+                      Disabled="@(Disabled || SelectedPreset == null)"
+                      Click="@(() => PickPresetAsync(SelectedPreset))" />
+    </div>
+    @if (!string.IsNullOrWhiteSpace(SelectedPreset?.Description))
+    {
+        <details>
+            <summary>about this preset</summary>
             <RadzenMarkdown Text="@SelectedPreset.Description" />
-        </RadzenStack>
-    </RadzenCard>
-}
+        </details>
+    }
+</div>

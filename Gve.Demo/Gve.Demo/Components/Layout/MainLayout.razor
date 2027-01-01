@@ -1,42 +1,23 @@
 ﻿@inherits LayoutComponentBase
 
-<RadzenComponents @rendermode="InteractiveAuto" />
+<RadzenComponents @rendermode="InteractiveServer" />
 
-<RadzenLayout>
-    <RadzenHeader>
-        <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0">
-            <RadzenSidebarToggle Click="@(() => sidebarExpanded = !sidebarExpanded)" />
-            <RadzenLabel Text="GVE" />
-        </RadzenStack>
-    </RadzenHeader>
-
-    <RadzenSidebar @bind-Expanded="@sidebarExpanded">
-        <RadzenPanelMenu>
-            <RadzenPanelMenuItem Text="Home" Icon="home" Path="" />
-            <RadzenPanelMenuItem Text="Snapshot" Icon="share" Path="snapshot" />
-            <RadzenPanelMenuItem Text="About" Icon="info" Path="about" />
-        </RadzenPanelMenu>
-    </RadzenSidebar>
-
-    <RadzenBody>
-        <div class="rz-p-4">
-            @Body
-        </div>
-    </RadzenBody>
-
-    <RadzenFooter>
-        <div class="text-center">
-            &copy; 2024 - GVE
-        </div>
-    </RadzenFooter>
-</RadzenLayout>
+<div class="shell">
+    <header>
+        <strong>GVE</strong>
+        <nav>
+            <NavLink href="" Match="NavLinkMatch.All">Home</NavLink>
+            <NavLink href="snapshot">Snapshot</NavLink>
+            <NavLink href="about">About</NavLink>
+        </nav>
+    </header>
+    <main>
+        @Body
+    </main>
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
-
-@code {
-    bool sidebarExpanded = true;
-}
