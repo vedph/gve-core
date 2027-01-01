@@ -112,7 +112,9 @@ Decisions:
 - [x] **C21 base text lost** (decided on 2027-01-01): in the embedded apparatus, a fragment without any accepted entry now has a `lem` with the base text.
 - [x] **C22 duplicated base reading** (decided on 2027-01-01): when no entry is accepted, the first one whose reading is exactly equal to the base text is the `lem`, with its witnesses, both in the embedded and in the stand-off apparatus.
 - [ ] **C23 `app-parallel` filter**: version tags leak between branches, and entries spanning more segments are repeated. No effect on the builtin TEI output.
-- [ ] **C20** `Subrange` and `GroupId` of apparatus entries are not rendered.
+- [x] **C20 subrange**: an entry with a `Subrange` has its full reading in the three TEI outputs.
+- [ ] **C28 more subranges per witness**: when a witness has variants for different words in entries of the same fragment, each reading has only one of them. They should be combined.
+- [ ] **C29** `GroupId` of apparatus entries is not rendered.
 - [ ] **C18 single document**: option for text and layers in the same TEI document, if required.
 - [ ] **C13 preview scripts**: XSLT scripts written for the older JSON to XML conversion may need an update.
 
