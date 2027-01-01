@@ -120,11 +120,12 @@ Decisions:
 - [ ] **C29** `GroupId` of apparatus entries is not rendered.
 - [ ] **C18 single document**: option for text and layers in the same TEI document, if required.
 - [x] **C13 preview scripts**: the apparatus and comment scripts of the API profile (Cadmus and `CadmusGveApi`) were out of date, so that variants, witnesses, and links were not shown. They are now tested with the true models. The docs explain how to update a script.
-- [ ] **C33 preview scripts in other projects**: each API project has its own copy of the old scripts, to be replaced with those of the Cadmus API. Some of these (e.g. Tgr, Pura, Epigraphy) also use the old section names and key separator, so they need the whole new profile. The scripts in the `cadmus-previews` repository are old, too.
+- [x] **C33 preview scripts in other projects**: the 22 profiles of projects on Cadmus 18.2 now have the scripts (and the section names, keys and filter IDs) of the Cadmus API; the changes are uncommitted in each repository, to be reviewed. Left as they are: Gisarc and Ingra, which use old Cadmus packages (Cadmus.Export 6.0.0 and 3.0.2) and must get the new profile when they are upgraded; the projects under `Old`.
+- [ ] **C34 `cadmus-previews` repository**: its scripts, linked by the docs, are old and should be updated or marked as such.
 
 ## Suggested Order
 
-1. C33: preview scripts in other projects
+1. C34: scripts of the `cadmus-previews` repository
 2. G17, when a real example of another structure is available
 3. the others
 
